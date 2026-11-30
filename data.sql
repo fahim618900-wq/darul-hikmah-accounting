@@ -4,7 +4,7 @@ SET session_replication_role = replica;
 -- PostgreSQL database dump
 --
 
--- \restrict MHtnWamav61eLPdbmyjPcW1gBg32feMgQNHzR6bqhnkaVqirtottlkZrY4aKuEz
+-- \restrict vIjaJBXZAaMc31cfgIJTV5kO5ab2lZRpMj9WGwd5z3KXbnnMsTgufZfdS1skcUn
 
 -- Dumped from database version 17.11
 -- Dumped by pg_dump version 17.12
@@ -593,6 +593,7 @@ COPY "public"."keep_alive" ("id", "pinged_at") FROM stdin;
 45	2026-11-27 06:05:29+00
 46	2026-11-28 05:46:37+00
 47	2026-11-29 04:55:28+00
+48	2026-11-30 05:32:16+00
 \.
 
 
@@ -785,7 +786,7 @@ SELECT pg_catalog.setval('"public"."incomes_id_seq"', 10, true);
 -- Name: keep_alive_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('"public"."keep_alive_id_seq"', 47, true);
+SELECT pg_catalog.setval('"public"."keep_alive_id_seq"', 48, true);
 
 
 --
@@ -827,6 +828,6 @@ SELECT pg_catalog.setval('"public"."students_id_seq"', 13, true);
 -- PostgreSQL database dump complete
 --
 
--- \unrestrict MHtnWamav61eLPdbmyjPcW1gBg32feMgQNHzR6bqhnkaVqirtottlkZrY4aKuEz
+-- \unrestrict vIjaJBXZAaMc31cfgIJTV5kO5ab2lZRpMj9WGwd5z3KXbnnMsTgufZfdS1skcUn
 
 RESET ALL;
