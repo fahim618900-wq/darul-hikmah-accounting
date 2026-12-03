@@ -1,0 +1,40 @@
+{
+  "id": "/dashboard",
+  "name": "দারুল হিকমাহ মডেল মাদ্রাসা — হিসাব ব্যবস্থাপনা",
+  "short_name": "দারুল হিকমাহ",
+  "description": "মাদ্রাসার শিক্ষার্থী, বেতন, আয়-ব্যয় ও রিপোর্ট ব্যবস্থাপনা সিস্টেম",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "bn",
+  "dir": "ltr",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f766e",
+  "categories": ["business", "finance", "education"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "বেতন আদায়",
+      "short_name": "বেতন",
+      "url": "/dashboard/fees",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Paid/Unpaid তালিকা",
+      "short_name": "Paid/Unpaid",
+      "url": "/dashboard/fees-status",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "রিপোর্ট",
+      "short_name": "রিপোর্ট",
+      "url": "/dashboard/reports",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
