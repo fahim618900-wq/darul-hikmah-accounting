@@ -65,7 +65,6 @@ export default async function DashboardLayout({
   { href: "/dashboard/students", label: "শিক্ষার্থী", roles: ["admin", "accountant"] },
   { href: "/dashboard/fees", label: "বেতন আদায়", roles: ["admin", "accountant"] },
   { href: "/dashboard/fees-status", label: "Paid/Unpaid", roles: ["admin", "accountant", "viewer"] },
-  { href: "/dashboard/excel-entry", label: "এক্সেল এন্ট্রি", roles: ["admin", "accountant"] },
   { href: "/dashboard/events", label: "ইভেন্ট ফি", roles: ["admin", "accountant", "viewer"] },
   { href: "/dashboard/income", label: "আয়", roles: ["admin", "accountant"] },
   { href: "/dashboard/expenses", label: "ব্যয়", roles: ["admin", "accountant"] },
