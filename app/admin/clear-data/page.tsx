@@ -21,7 +21,7 @@ export default async function ClearDataPage() {
         সব ডেটা মুছুন
       </h2>
       <p className="max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">
-        ⚠️ বিপজ্জনক এলাকা। এখান থেকে সব ডেমো ডেটা মুছে ফেলা যাবে।
+        ⚠️ বিপজ্জনক এলাকা। এখান থেকে শিক্ষার্থী, বেতন, রশিদ, ইভেন্ট, আয়, ব্যয় ও বন্ধ মাসের সব ডেটা মুছে ফেলা যাবে। ব্যবহারকারী, শিক্ষক, সেটিংস ও ক্যাটাগরি থাকবে।
       </p>
       <ClearDataClient />
     </section>

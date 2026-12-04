@@ -10,23 +10,34 @@ export default function ClearDataClient() {
   const [confirmText, setConfirmText] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+  const [isError, setIsError] = useState(false);
 
   async function handleClear() {
     if (confirmText !== "DELETE ALL") {
+      setIsError(true);
       setMessage("নিশ্চিত করতে 'DELETE ALL' টাইপ করুন");
       return;
     }
 
     setLoading(true);
     setMessage("");
+    setIsError(false);
 
-    await supabase.from("fee_payments").delete().neq("id", 0);
-    await supabase.from("monthly_fees").delete().neq("id", 0);
-    await supabase.from("incomes").delete().neq("id", 0);
-    await supabase.from("expenses").delete().neq("id", 0);
-    await supabase.from("students").delete().neq("id", 0);
+    // একটাই ডাটাবেস ফাংশন সব টেবিল একসাথে মোছে (শুধু অ্যাডমিন চালাতে পারে)
+    const { error } = await supabase.rpc("admin_clear_all_data");
 
-    setMessage("সব ডেটা মুছে ফেলা হয়েছে");
+    if (error) {
+      setIsError(true);
+      setMessage(
+        error.message.includes("admin_clear_all_data")
+          ? "ডাটাবেসে মাইগ্রেশন (SQL) এখনো চালানো হয়নি। আগে নতুন SQL ফাইলটি Supabase SQL Editor-এ চালান।"
+          : "ডেটা মুছতে সমস্যা হয়েছে: " + error.message
+      );
+      setLoading(false);
+      return;
+    }
+
+    setMessage("সব ডেটা সফলভাবে মুছে ফেলা হয়েছে");
     setLoading(false);
     setConfirmText("");
     router.refresh();
@@ -68,7 +79,7 @@ export default function ClearDataClient() {
       </button>
 
       {message && (
-        <div style={{ marginTop: "1rem", padding: "0.75rem", background: message.includes("সফল") || message.includes("মুছে") ? "#dcfce7" : "#fef2f2", color: message.includes("সফল") || message.includes("মুছে") ? "#15803d" : "#b91c1c", borderRadius: "6px", fontSize: "0.9rem" }}>
+        <div style={{ marginTop: "1rem", padding: "0.75rem", background: isError ? "#fef2f2" : "#dcfce7", color: isError ? "#b91c1c" : "#15803d", borderRadius: "6px", fontSize: "0.9rem" }}>
           {message}
         </div>
       )}
