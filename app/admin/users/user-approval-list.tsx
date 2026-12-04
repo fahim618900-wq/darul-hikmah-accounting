@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase/client";
 type Profile = {
   id: string;
   full_name: string;
+  email?: string | null;
+  requested_role?: string | null;
   role: string;
   created_at: string;
   is_held?: boolean;
@@ -25,6 +27,11 @@ function toBangla(input: string | number): string {
 function formatDate(iso: string): string {
   const d = new Date(iso);
   return `${toBangla(d.getDate())}/${toBangla(d.getMonth() + 1)}/${toBangla(d.getFullYear())}`;
+}
+
+function roleText(p: { role: string; requested_role?: string | null }): string {
+  if (p.role === "pending" && p.requested_role === "teacher") return "শিক্ষক আবেদন";
+  return roleLabel(p.role);
 }
 
 function roleLabel(role: string): string {
@@ -90,6 +97,7 @@ export default function UserApprovalList({
         const q = search.toLowerCase();
         return (
           (p.full_name || "").toLowerCase().includes(q) ||
+          (p.email || "").toLowerCase().includes(q) ||
           p.role.toLowerCase().includes(q)
         );
       }
@@ -230,7 +238,7 @@ export default function UserApprovalList({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="নাম বা role দিয়ে খুঁজুন..."
+              placeholder="নাম, ইমেইল বা role দিয়ে খুঁজুন..."
               className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/30"
             />
           </div>
@@ -295,6 +303,9 @@ export default function UserApprovalList({
                               <span className="text-[10px] text-brand-600 ml-1">(আপনি)</span>
                             )}
                           </div>
+                          {p.email && (
+                            <div className="text-[11px] text-slate-500 truncate">{p.email}</div>
+                          )}
                           <div className="text-[11px] text-slate-500">
                             যোগ: {formatDate(p.created_at)}
                           </div>
@@ -305,7 +316,7 @@ export default function UserApprovalList({
                           className="px-2 py-0.5 rounded-full text-[10px] font-bold"
                           style={{ background: rc.bg, color: rc.text }}
                         >
-                          {roleLabel(p.role)}
+                          {roleText(p)}
                         </span>
                         {isHeld && (
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">
@@ -418,6 +429,9 @@ export default function UserApprovalList({
                                   <span className="text-[10px] text-brand-600 ml-1">(আপনি)</span>
                                 )}
                               </div>
+                              {p.email && (
+                                <div className="text-[11px] text-slate-500">{p.email}</div>
+                              )}
                               {p.held_reason && isHeld && (
                                 <div className="text-[10px] text-amber-600 mt-0.5">{p.held_reason}</div>
                               )}
@@ -430,7 +444,7 @@ export default function UserApprovalList({
                               className="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold"
                               style={{ background: rc.bg, color: rc.text }}
                             >
-                              {roleLabel(p.role)}
+                              {roleText(p)}
                             </span>
                           ) : (
                             <select

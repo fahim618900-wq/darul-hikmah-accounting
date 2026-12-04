@@ -22,7 +22,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: {
 
   const { data: profiles } = await supabase
     .from("profiles")
-    .select("id, full_name, role, created_at, is_held, held_at, held_reason")
+    .select("id, full_name, email, role, requested_role, created_at, is_held, held_at, held_reason")
     .order("created_at", { ascending: false });
 
   return (
