@@ -323,3 +323,158 @@ export function calculateFinancialTotals(
     balance: totalIncome - totalExpense,
   };
 }
+
+/* ------------------------------------------------------------------ *
+ * Student fee (payable / paid / due) calculation — single source of truth
+ *
+ * Rules:
+ *  1. A student's monthly fee starts in the month of `admission_date`.
+ *  2. No payable and no due is ever produced for a month before admission.
+ *  3. Due is calculated month by month: max(0, payable − paid) for that
+ *     month. An advance/extra payment in one month never hides the due
+ *     of another month, so month-wise and student-wise totals always match.
+ *  4. Paid is the real money received for the fee-month (soft-deleted
+ *     payments are excluded by the queries), so cash reports stay true.
+ *  5. A student with no (or invalid) admission_date is treated exactly as
+ *     before — charged for every month — so old records do not change.
+ * ------------------------------------------------------------------ */
+
+export type FeePeriod = { month: number; year: number };
+
+export type FeeStudentLike = {
+  id: number;
+  monthly_fee?: number | string | null;
+  discount?: number | string | null;
+  admission_date?: string | null;
+};
+
+export type FeeMonthRow = {
+  month: number;
+  year: number;
+  payable: number;
+  paid: number;
+  due: number;
+};
+
+export type FeeSummary = {
+  months: FeeMonthRow[];
+  payable: number;
+  paid: number;
+  due: number;
+  status: "paid" | "unpaid" | "partial";
+  /** false when the student is admitted after the last month of the period */
+  enrolledInPeriod: boolean;
+};
+
+export function periodIndex(year: number | string, month: number | string): number {
+  return Number(year) * 12 + Number(month);
+}
+
+/** Admission month/year from a YYYY-MM-DD string, or null when unknown. */
+export function admissionPeriod(
+  admissionDate: string | Date | null | undefined
+): FeePeriod | null {
+  const key = toDateKey(admissionDate);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return null;
+  const year = Number(key.slice(0, 4));
+  const month = Number(key.slice(5, 7));
+  if (!year || month < 1 || month > 12) return null;
+  return { month, year };
+}
+
+/** True when the fee-month is earlier than the student's admission month. */
+export function isBeforeAdmission(
+  student: { admission_date?: string | null },
+  month: number,
+  year: number
+): boolean {
+  const adm = admissionPeriod(student.admission_date);
+  if (!adm) return false;
+  return periodIndex(year, month) < periodIndex(adm.year, adm.month);
+}
+
+export function netMonthlyFee(student: FeeStudentLike): number {
+  return Math.max(
+    0,
+    Number(student.monthly_fee || 0) - Number(student.discount || 0)
+  );
+}
+
+/** Payable for one fee-month: 0 before admission, otherwise the net fee. */
+export function payableForMonth(
+  student: FeeStudentLike,
+  month: number,
+  year: number
+): number {
+  return isBeforeAdmission(student, month, year) ? 0 : netMonthlyFee(student);
+}
+
+/** Every fee-month touched by an inclusive date range (YYYY-MM-DD strings). */
+export function feePeriodsInRange(fromDate: string, toDate: string): FeePeriod[] {
+  const from = toDateKey(fromDate);
+  const to = toDateKey(toDate);
+  if (!from || !to || from > to) return [];
+  const first = periodIndex(from.slice(0, 4), from.slice(5, 7));
+  const last = periodIndex(to.slice(0, 4), to.slice(5, 7));
+  const periods: FeePeriod[] = [];
+  for (let p = first; p <= last; p++) {
+    const zeroBased = p - 1;
+    periods.push({ year: Math.floor(zeroBased / 12), month: (zeroBased % 12) + 1 });
+  }
+  return periods;
+}
+
+/** student_id + fee-month → total paid. Build once, reuse for every student. */
+export function buildPaymentIndex(
+  payments: {
+    student_id: number | string;
+    month: number | string;
+    year: number | string;
+    amount: number | string | null | undefined;
+  }[]
+): Map<string, number> {
+  const index = new Map<string, number>();
+  for (const p of payments) {
+    const key = `${Number(p.student_id)}-${Number(p.year)}-${Number(p.month)}`;
+    index.set(key, (index.get(key) || 0) + (Number(p.amount) || 0));
+  }
+  return index;
+}
+
+export function summarizeStudentFees(
+  student: FeeStudentLike,
+  periods: FeePeriod[],
+  paymentIndex: Map<string, number>
+): FeeSummary {
+  const months: FeeMonthRow[] = periods.map(({ month, year }) => {
+    const payable = payableForMonth(student, month, year);
+    const paid = paymentIndex.get(`${Number(student.id)}-${year}-${month}`) || 0;
+    return { month, year, payable, paid, due: Math.max(0, payable - paid) };
+  });
+
+  const payable = months.reduce((s, m) => s + m.payable, 0);
+  const paid = months.reduce((s, m) => s + m.paid, 0);
+  const due = months.reduce((s, m) => s + m.due, 0);
+
+  let status: FeeSummary["status"];
+  if (due <= 0) status = "paid";
+  else if (paid <= 0) status = "unpaid";
+  else status = "partial";
+
+  const lastPeriod = periods[periods.length - 1];
+  const adm = admissionPeriod(student.admission_date);
+  const enrolledInPeriod =
+    !adm || !lastPeriod
+      ? true
+      : periodIndex(adm.year, adm.month) <= periodIndex(lastPeriod.year, lastPeriod.month);
+
+  return { months, payable, paid, due, status, enrolledInPeriod };
+}
+
+/**
+ * A student belongs in a fee list for the period when admitted by then, or
+ * when money was already received for it (so real payments never vanish).
+ */
+export function isStudentRelevantForPeriod(summary: FeeSummary): boolean {
+  return summary.enrolledInPeriod || summary.paid > 0;
+}
