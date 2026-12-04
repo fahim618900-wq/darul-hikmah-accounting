@@ -92,11 +92,49 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // লগইন থাকলে login/register-এ যেতে দেব না
-  if (user && (path === "/login" || path === "/register")) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/dashboard";
-    return NextResponse.redirect(url);
+  // ─────────────────────────────────────────
+  // Role-Based Access Control (RBAC)
+  // শিক্ষক: শুধু /teacher/*   |   অন্যরা: /teacher/* নিষিদ্ধ
+  // /admin/*: শুধু admin
+  // (ডাটাবেজের RLS আলাদাভাবে ব্যাকএন্ডে একই নিয়ম কার্যকর করে)
+  // ─────────────────────────────────────────
+  if (user) {
+    const needsRole =
+      path === "/login" ||
+      path === "/register" ||
+      path.startsWith("/dashboard") ||
+      path.startsWith("/admin") ||
+      path.startsWith("/teacher");
+
+    if (needsRole) {
+      const { data: me } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .single();
+      const role = me?.role ?? "pending";
+      const home = role === "teacher" ? "/teacher" : "/dashboard";
+
+      let target: string | null = null;
+
+      if (path === "/login" || path === "/register") {
+        target = home;
+      } else if (role === "teacher") {
+        if (path.startsWith("/dashboard") || path.startsWith("/admin")) {
+          target = "/teacher";
+        }
+      } else {
+        if (path.startsWith("/teacher")) target = "/dashboard";
+        else if (path.startsWith("/admin") && role !== "admin") target = "/dashboard";
+      }
+
+      if (target && target !== path) {
+        const url = request.nextUrl.clone();
+        url.pathname = target;
+        url.search = "";
+        return NextResponse.redirect(url);
+      }
+    }
   }
 
   return supabaseResponse;
