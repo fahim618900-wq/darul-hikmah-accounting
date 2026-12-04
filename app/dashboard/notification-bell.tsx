@@ -171,6 +171,28 @@ export default function NotificationBell({ userId }: { userId: string }) {
         });
       }
 
+      // নতুন রেজিস্ট্রেশন / শিক্ষক আবেদন (শুধু অ্যাডমিন অন্যদের প্রোফাইল দেখতে পায়)
+      const { data: pendingUsers } = await supabase
+        .from("profiles")
+        .select("id, requested_role, is_held, created_at")
+        .eq("role", "pending")
+        .order("created_at", { ascending: false });
+
+      const waiting = (pendingUsers || []).filter((p) => !p.is_held);
+      if (waiting.length > 0) {
+        const teacherRequests = waiting.filter((p) => p.requested_role === "teacher").length;
+        list.unshift({
+          key: `pending-${waiting.length}-${waiting[0].id.slice(0, 8)}`,
+          title: `${toBangla(waiting.length)} জন নতুন রেজিস্ট্রেশন অনুমোদনের অপেক্ষায়`,
+          description:
+            teacherRequests > 0
+              ? `${toBangla(teacherRequests)} জন শিক্ষক পদে আবেদন করেছেন`
+              : "ব্যবহারকারী পেজ থেকে অনুমোদন দিন",
+          link: teacherRequests > 0 ? "/admin/teachers" : "/admin/users",
+          color: "#b45309",
+        });
+      }
+
       const { data: discountStudents } = await supabase
         .from("students")
         .select("id")
