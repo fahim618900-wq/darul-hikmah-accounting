@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { payableForMonth } from "@/lib/financial";
 
 type Student = {
   id: number;
@@ -84,7 +85,9 @@ export default function StudentProfile({
   const currentMonthPaid = payments
     .filter((p) => p.month === currentMonth && p.year === currentYear)
     .reduce((sum, p) => sum + Number(p.amount), 0);
-  const currentMonthDue = Math.max(0, payable - currentMonthPaid);
+  // ভর্তির আগের মাসে কোনো বকেয়া নেই
+  const currentMonthPayable = payableForMonth(student, currentMonth, currentYear);
+  const currentMonthDue = Math.max(0, currentMonthPayable - currentMonthPaid);
 
   const isActive = student.status === "active";
 
@@ -246,7 +249,7 @@ export default function StudentProfile({
               <div className="space-y-4">
                 <Card title="চলতি মাসের হিসাব" subtitle={`${MONTHS[currentMonth - 1]} ${toBangla(currentYear)}`}>
                   <div className="grid grid-cols-3 gap-3">
-                    <StatBox label="প্রাপ্য" value={payable} color="brand" />
+                    <StatBox label="প্রাপ্য" value={currentMonthPayable} color="brand" />
                     <StatBox label="জমা" value={currentMonthPaid} color="emerald" />
                     <StatBox label="বাকি" value={currentMonthDue} color={currentMonthDue > 0 ? "red" : "slate"} />
                   </div>

@@ -23,6 +23,8 @@ export default async function StudentProfilePage({
     .from("fee_payments")
     .select("*")
     .eq("student_id", params.id)
+    .or("is_deleted.eq.false,is_deleted.is.null")
+    .is("deleted_at", null)
     .order("year", { ascending: false })
     .order("month", { ascending: false });
 
