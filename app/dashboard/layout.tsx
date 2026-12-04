@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import LogoutButton from "./logout-button";
 import NotificationBell from "./notification-bell";
@@ -18,7 +19,7 @@ export default async function DashboardLayout({
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("full_name, role, is_held, held_reason")
+    .select("full_name, role, is_held, held_reason, requested_role")
     .eq("id", user?.id)
     .single();
 
@@ -26,8 +27,35 @@ export default async function DashboardLayout({
   const fullName = profile?.full_name || user?.email || "ব্যবহারকারী";
   const isHeld = profile?.is_held === true;
 
-  if (role === "pending") {
-    return <>{children}</>;
+  // শিক্ষকদের জন্য আলাদা প্যানেল — হিসাব/Dashboard-এ প্রবেশ নিষেধ
+  if (role === "teacher") {
+    redirect("/teacher");
+  }
+
+  if (role === "pending" && !isHeld) {
+    const isTeacherRequest = profile?.requested_role === "teacher";
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white dark:bg-slate-900 rounded-3xl shadow-lg p-8 text-center">
+          <div className="w-16 h-16 rounded-full bg-teal-50 flex items-center justify-center mx-auto mb-5">
+            <svg className="w-8 h-8 text-teal-600" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="10" />
+              <polyline points="12 6 12 12 16 14" />
+            </svg>
+          </div>
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-3">অনুমোদনের অপেক্ষায়</h2>
+          <p className="text-slate-600 dark:text-slate-300 mb-2">
+            {isTeacherRequest
+              ? "আপনার শিক্ষক হিসেবে যোগদানের আবেদন কর্তৃপক্ষের কাছে পাঠানো হয়েছে।"
+              : "আপনার অ্যাকাউন্ট এখনো অনুমোদিত হয়নি।"}
+          </p>
+          <p className="text-slate-500 dark:text-slate-400 text-sm mb-6">
+            অনুমোদন ও শ্রেণি বরাদ্দ হলে আপনি প্রবেশ করতে পারবেন। অনুগ্রহ করে কর্তৃপক্ষের সাথে যোগাযোগ করুন।
+          </p>
+          <LogoutButton variant="full" />
+        </div>
+      </div>
+    );
   }
 
   if (isHeld) {
@@ -70,6 +98,7 @@ export default async function DashboardLayout({
   { href: "/dashboard/expenses", label: "ব্যয়", roles: ["admin", "accountant"] },
   { href: "/dashboard/reports", label: "রিপোর্ট", roles: ["admin", "accountant", "viewer"] },
   { href: "/admin/users", label: "ব্যবহারকারী", roles: ["admin"] },
+  { href: "/admin/teachers", label: "শিক্ষক", roles: ["admin"] },
   { href: "/admin/audit-logs", label: "অডিট লগ", roles: ["admin"] },
   { href: "/admin/closed-months", label: "মাস বন্ধ", roles: ["admin"] },
   { href: "/admin/settings", label: "সেটিংস", roles: ["admin"] },
