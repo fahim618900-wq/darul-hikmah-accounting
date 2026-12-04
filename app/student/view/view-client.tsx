@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { payableForMonth } from "@/lib/financial";
 
 type Student = {
   id: number;
@@ -89,7 +90,9 @@ export default function StudentView() {
       const { data: studentData, error: studentErr } = await supabase
         .from("students")
         .select("*")
-        .in("id", ids);
+        .in("id", ids)
+        .or("is_deleted.eq.false,is_deleted.is.null")
+        .is("deleted_at", null);
 
       if (studentErr) {
         setError(studentErr.message);
@@ -103,6 +106,8 @@ export default function StudentView() {
         .from("fee_payments")
         .select("*")
         .in("student_id", ids)
+        .or("is_deleted.eq.false,is_deleted.is.null")
+        .is("deleted_at", null)
         .order("year", { ascending: false })
         .order("month", { ascending: false });
 
@@ -164,8 +169,9 @@ export default function StudentView() {
       const sp = payments[s.id] || [];
       const monthPayments = sp.filter((p) => p.month === currentMonth && p.year === currentYear);
       const paid = monthPayments.reduce((sum, p) => sum + Number(p.amount), 0);
-      const payable = Number(s.monthly_fee) - Number(s.discount || 0);
-      const due = payable - paid;
+      // ভর্তির আগের মাসে কোনো বকেয়া নেই
+      const payable = payableForMonth(s, currentMonth, currentYear);
+      const due = Math.max(0, payable - paid);
       return { student: s, due };
     })
     .filter((x) => x.due > 0);
