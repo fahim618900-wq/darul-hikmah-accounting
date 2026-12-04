@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import UserApprovalList from "./user-approval-list";
@@ -33,6 +34,12 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: {
         <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
           Role পরিবর্তন করুন, Hold করুন বা অনুমোদন দিন
         </p>
+        <Link
+          href="/admin/teachers"
+          className="mt-2 inline-block rounded-xl bg-teal-50 px-3.5 py-2 text-xs font-semibold text-teal-700 hover:bg-teal-100 dark:bg-teal-900/20 dark:text-teal-300"
+        >
+          শিক্ষক আবেদন ও শ্রেণি বরাদ্দ →
+        </Link>
       </div>
 
       <UserApprovalList initialProfiles={profiles || []} currentUserId={user.id}

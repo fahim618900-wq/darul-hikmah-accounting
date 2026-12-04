@@ -32,6 +32,7 @@ function roleLabel(role: string): string {
     case "admin": return "Admin";
     case "accountant": return "হিসাবরক্ষক";
     case "viewer": return "পর্যবেক্ষক";
+    case "teacher": return "শিক্ষক";
     case "pending": return "অপেক্ষমাণ";
     default: return role;
   }
@@ -42,6 +43,7 @@ function roleColor(role: string) {
     case "admin": return { bg: "#dbeafe", text: "#1e40af", border: "#93c5fd" };
     case "accountant": return { bg: "#d1fae5", text: "#065f46", border: "#6ee7b7" };
     case "viewer": return { bg: "#f3e8ff", text: "#6b21a8", border: "#d8b4fe" };
+    case "teacher": return { bg: "#ccfbf1", text: "#115e59", border: "#5eead4" };
     case "pending": return { bg: "#fef3c7", text: "#92400e", border: "#fcd34d" };
     default: return { bg: "#f1f5f9", text: "#475569", border: "#cbd5e1" };
   }
@@ -109,6 +111,10 @@ export default function UserApprovalList({
   const heldCount = profiles.filter((p) => p.is_held).length;
 
   async function updateRole(userId: string, newRole: string) {
+    if (newRole === "teacher") {
+      alert("শিক্ষক অনুমোদন ও শ্রেণি বরাদ্দ করতে \"শিক্ষক\" পেজ ব্যবহার করুন।");
+      return;
+    }
     if (!confirm(`Role পরিবর্তন করে "${roleLabel(newRole)}" করতে চান?`)) return;
     setUpdating(userId);
     setMessage("");
@@ -237,6 +243,7 @@ export default function UserApprovalList({
             <option value="admin">Admin</option>
             <option value="accountant">হিসাবরক্ষক</option>
             <option value="viewer">পর্যবেক্ষক</option>
+                            <option value="teacher">শিক্ষক</option>
             <option value="pending">অপেক্ষমাণ</option>
           </select>
         </div>
@@ -323,6 +330,7 @@ export default function UserApprovalList({
                             <option value="admin">Admin</option>
                             <option value="accountant">হিসাবরক্ষক</option>
                             <option value="viewer">পর্যবেক্ষক</option>
+                            <option value="teacher">শিক্ষক</option>
                             <option value="pending">অপেক্ষমাণ</option>
                           </select>
                         </div>
@@ -434,6 +442,7 @@ export default function UserApprovalList({
                               <option value="admin">Admin</option>
                               <option value="accountant">হিসাবরক্ষক</option>
                               <option value="viewer">পর্যবেক্ষক</option>
+                            <option value="teacher">শিক্ষক</option>
                               <option value="pending">অপেক্ষমাণ</option>
                             </select>
                           )}
