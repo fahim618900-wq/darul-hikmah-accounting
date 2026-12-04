@@ -22,6 +22,7 @@ type Student = {
   monthly_fee: number;
   discount: number;
   admission_date?: string | null;
+  photo_url?: string | null;
 };
 
 type Payment = {
@@ -101,11 +102,13 @@ export default function FeesReport({
   }, [payments, filterMode, month, year, fromDate, toDate]);
 
   // শিক্ষার্থীভিত্তিক হিসাব — ভর্তির মাস থেকে শুরু, প্রতি মাসের হিসাব আলাদাভাবে
+  const reportPeriods = useMemo(
+    () => filterMode === "month" ? [{ month, year }] : feePeriodsInRange(fromDate, toDate),
+    [filterMode, month, year, fromDate, toDate]
+  );
+
   const rows = useMemo(() => {
-    const periods =
-      filterMode === "month"
-        ? [{ month, year }]
-        : feePeriodsInRange(fromDate, toDate);
+    const periods = reportPeriods;
     const paymentIndex = buildPaymentIndex(filteredPayments);
 
     return students
@@ -125,11 +128,15 @@ export default function FeesReport({
           status: summary.status,
           lastReceiptNo,
           relevant: isStudentRelevantForPeriod(summary),
+          monthlyBreakdown: periods.map((period) => {
+            const monthSummary = summarizeStudentFees(s, [period], paymentIndex);
+            return { ...period, payable: monthSummary.payable, paid: monthSummary.paid, due: monthSummary.due };
+          }),
         };
       })
       // সময়কালে ভর্তি হয়নি (এবং কোনো টাকাও জমা নেই) — তালিকায় আসবে না
       .filter((r) => r.relevant);
-  }, [students, filteredPayments, filterMode, month, year, fromDate, toDate]);
+  }, [students, filteredPayments, reportPeriods]);
 
   const filtered = rows.filter((r) => {
     if (classFilter && r.student.class_name !== classFilter) return false;
@@ -213,7 +220,56 @@ export default function FeesReport({
       : `${formatDate(fromDate)} — ${formatDate(toDate)}`;
 
   function handlePrint() {
+    document.body.classList.add("printing-fees-report");
+    const cleanup = () => document.body.classList.remove("printing-fees-report");
+    window.addEventListener("afterprint", cleanup, { once: true });
     window.print();
+    window.setTimeout(cleanup, 2000);
+  }
+
+  function handleDownloadHtml() {
+    const printContent = document.querySelector(".fees-report-print");
+    const chartContent = document.querySelector(".fees-report-charts");
+    if (!printContent) return;
+    const clone = printContent.cloneNode(true) as HTMLElement;
+    clone.classList.remove("hidden", "print:block");
+    if (chartContent) {
+      const chartClone = chartContent.cloneNode(true) as HTMLElement;
+      chartClone.querySelectorAll(".recharts-responsive-container").forEach((node) => {
+        (node as HTMLElement).style.width = "100%";
+      });
+      clone.insertBefore(chartClone, clone.firstChild);
+    }
+    const styles = `
+      @page{size:A4 landscape;margin:10mm}
+      *{box-sizing:border-box}
+      body{font-family:"Kalpurush","Inter","Noto Sans Bengali",Arial,sans-serif;color:#172033;margin:20px}
+      h1,h2,h3,p{margin-top:0}
+      table{width:100%;border-collapse:collapse;font-size:9px;page-break-inside:auto}
+      th,td{border:1px solid #9ca3af;padding:4px;text-align:left;vertical-align:middle}
+      thead{display:table-header-group}
+      tr{break-inside:avoid;page-break-inside:avoid}
+      th{background:#0f766e!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      img{object-fit:cover}
+      .fees-report-charts{margin:0 0 16px}
+      .fees-report-charts .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+      .fees-report-charts .print-chart{height:190px!important}
+      .fees-report-charts svg{max-width:100%;overflow:visible}
+      .fees-report-print{display:block!important}
+      .fees-report-month-cell{font-size:7px;line-height:1.35;text-align:center;white-space:nowrap}
+      .fees-report-total{font-weight:700;background:#f1f5f9}
+      @media print{body{margin:0}}
+    `;
+    const html = `<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>বেতন আদায় রিপোর্ট</title><link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+Bengali:wght@300;400;500;600;700&display=swap" rel="stylesheet"><link href="https://fonts.maateen.me/kalpurush/font.css" rel="stylesheet"><style>${styles}</style></head><body>${clone.innerHTML}</body></html>`;
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `fees-report-${new Date().toISOString().slice(0,10)}.html`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
   }
 
   return (
@@ -328,22 +384,30 @@ export default function FeesReport({
             <SummaryBadge label="জমা" value={"৳" + toBangla(totalPaid)} color="#15803d" />
             <SummaryBadge label="বাকি" value={"৳" + toBangla(totalDue)} color="#b91c1c" />
           </div>
+          <div className="flex flex-wrap gap-2">
+          <button
+            onClick={handleDownloadHtml}
+            className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition"
+          >
+            HTML ডাউনলোড
+          </button>
           <button
             onClick={handlePrint}
-            className="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-md shadow-brand-500/25 transition flex items-center gap-2"
+            className="px-3 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition flex items-center gap-2"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="6 9 6 2 18 2 18 9" />
               <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
               <rect x="6" y="14" width="12" height="8" />
             </svg>
-            Print / PDF
+            প্রিন্ট / PDF
           </button>
+          </div>
         </div>
       </div>
 
       {/* ============ গ্রাফ ও পরিসংখ্যান ============ */}
-      <section className="mb-4 space-y-4 print:break-inside-avoid">
+      <section className="mb-4 space-y-4 print:break-inside-avoid fees-report-charts">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
             <p className="text-[11px] text-slate-500">মোট প্রাপ্য</p><p className="mt-1 text-lg font-bold text-slate-800 dark:text-white">{formatChartValue(totalPayable)}</p>
@@ -561,81 +625,100 @@ export default function FeesReport({
         )}
       </div>
 
-      {/* ============ প্রিন্ট-অনলি ============ */}
-      <div className="hidden print:block print-area">
-        <div style={{ textAlign: "center", marginBottom: "12px" }}>
-          <h1 style={{ fontSize: "18px", fontWeight: "bold", color: "#0f766e", marginBottom: "4px" }}>
-            দারুল হিকমাহ মডেল মাদ্রাসা
-          </h1>
-          <p style={{ fontSize: "11px", color: "#475569" }}>
-            ইসলামী ব্যাংকের বিপরীত পার্শ্বে, ফুলপুর, ময়মনসিংহ
-          </p>
+      {/* ============ আধুনিক প্রিন্ট ও HTML রিপোর্ট ============ */}
+      <div className="hidden print:block print-area fees-report-print">
+        <header className="fees-report-header">
+          <div>
+            <h1>দারুল হিকমাহ মডেল মাদ্রাসা</h1>
+            <p>হালুয়াঘাট রোড, ইসলামী ব্যাংকের বিপরীত পার্শ্বে, ফুলপুর, ময়মনসিংহ</p>
+          </div>
+          <div className="fees-report-meta">
+            <span><b>রিপোর্ট:</b> বেতন আদায় ও বকেয়া</span>
+            <span><b>সময়কাল:</b> {filterLabel}</span>
+            <span><b>তৈরির তারিখ:</b> {todayBangla()}</span>
+            <span><b>প্রস্তুতকারী:</b> {preparedBy || "—"}</span>
+          </div>
+        </header>
+        <div className="fees-report-summary">
+          <span>শিক্ষার্থী: <b>{toBangla(filtered.length)} জন</b></span>
+          <span>মোট প্রাপ্য: <b>৳{toBangla(totalPayable)}</b></span>
+          <span>মোট পরিশোধ: <b>৳{toBangla(totalPaid)}</b></span>
+          <span>মোট বকেয়া: <b>৳{toBangla(totalDue)}</b></span>
         </div>
-
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", marginBottom: "4px" }}>
-          <div><strong>বিষয়:</strong> বেতন আদায় রিপোর্ট ({statusText})</div>
-          <div><strong>তারিখ:</strong> {todayBangla()}</div>
-        </div>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", marginBottom: "12px" }}>
-          <div><strong>সময়কাল:</strong> {filterLabel}</div>
-          <div><strong>প্রস্তুতকারী:</strong> {preparedBy || "_______________"}</div>
-        </div>
-
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "11px" }}>
-          <thead>
-            <tr style={{ background: "#0f766e", color: "#ffffff" }}>
-              <th style={{ border: "1px solid #999", padding: "5px" }}>নং</th>
-              <th style={{ border: "1px solid #999", padding: "5px" }}>নাম</th>
-              <th style={{ border: "1px solid #999", padding: "5px" }}>শ্রেণি</th>
-              <th style={{ border: "1px solid #999", padding: "5px" }}>রোল</th>
-              <th style={{ border: "1px solid #999", padding: "5px", textAlign: "right" }}>নির্ধারিত</th>
-              <th style={{ border: "1px solid #999", padding: "5px", textAlign: "right" }}>জমা</th>
-              <th style={{ border: "1px solid #999", padding: "5px", textAlign: "right" }}>বাকি</th>
-              <th style={{ border: "1px solid #999", padding: "5px", textAlign: "center" }}>স্ট্যাটাস</th>
-              <th style={{ border: "1px solid #999", padding: "5px" }}>শেষ রসিদ</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.map((r, i) => (
-              <tr key={r.student.id}>
-                <td style={{ border: "1px solid #999", padding: "4px" }}>{toBangla(i + 1)}</td>
-                <td style={{ border: "1px solid #999", padding: "4px" }}>{r.student.name}</td>
-                <td style={{ border: "1px solid #999", padding: "4px" }}>
-                  {r.student.class_name}
-                  {r.student.section && ` (${r.student.section})`}
-                </td>
-                <td style={{ border: "1px solid #999", padding: "4px" }}>{r.student.roll || "-"}</td>
-                <td style={{ border: "1px solid #999", padding: "4px", textAlign: "right" }}>৳ {toBangla(r.payable)}</td>
-                <td style={{ border: "1px solid #999", padding: "4px", textAlign: "right" }}>৳ {toBangla(r.paid)}</td>
-                <td style={{ border: "1px solid #999", padding: "4px", textAlign: "right" }}>৳ {toBangla(r.due)}</td>
-                <td style={{ border: "1px solid #999", padding: "4px", textAlign: "center" }}>
-                  {r.status === "paid" ? "Paid" : r.status === "unpaid" ? "Unpaid" : "Partial"}
-                </td>
-                <td style={{ border: "1px solid #999", padding: "4px", fontSize: "9px" }}>{r.lastReceiptNo || "-"}</td>
+        <div className="fees-report-table-wrap">
+          <table className="fees-report-table">
+            <thead>
+              <tr>
+                <th rowSpan={2}>নং</th>
+                <th rowSpan={2}>শিক্ষার্থীর তথ্য</th>
+                {reportPeriods.map((period) => (
+                  <th key={period.year + "-" + period.month} className="fees-report-month-head">
+                    {MONTHS[period.month - 1]} {toBangla(period.year)}
+                  </th>
+                ))}
+                <th colSpan={3}>সর্বমোট</th>
               </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr style={{ background: "#f1f5f9", fontWeight: "bold" }}>
-              <td colSpan={4} style={{ border: "1px solid #999", padding: "5px", textAlign: "right" }}>
-                সর্বমোট ({toBangla(filtered.length)} জন):
-              </td>
-              <td style={{ border: "1px solid #999", padding: "5px", textAlign: "right" }}>৳ {toBangla(totalPayable)}</td>
-              <td style={{ border: "1px solid #999", padding: "5px", textAlign: "right" }}>৳ {toBangla(totalPaid)}</td>
-              <td style={{ border: "1px solid #999", padding: "5px", textAlign: "right" }}>৳ {toBangla(totalDue)}</td>
-              <td colSpan={2} style={{ border: "1px solid #999" }}></td>
-            </tr>
-          </tfoot>
-        </table>
-
-        <div style={{ display: "flex", justifyContent: "space-between", marginTop: "40px", fontSize: "11px" }}>
-          <div style={{ textAlign: "center", minWidth: "150px" }}>
-            <div style={{ borderTop: "1px solid #475569", paddingTop: "4px" }}>প্রস্তুতকারীর স্বাক্ষর</div>
-          </div>
-          <div style={{ textAlign: "center", minWidth: "150px" }}>
-            <div style={{ borderTop: "1px solid #475569", paddingTop: "4px" }}>অনুমোদনকারীর স্বাক্ষর</div>
-          </div>
+              <tr>
+                {reportPeriods.map((period) => (
+                  <th key={"sub-" + period.year + "-" + period.month} className="fees-report-month-sub">
+                    জমা / বাকি
+                  </th>
+                ))}
+                <th>প্রাপ্য</th><th>জমা</th><th>বাকি</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((r, i) => (
+                <tr key={r.student.id}>
+                  <td className="fees-report-center">{toBangla(i + 1)}</td>
+                  <td className="fees-report-student">
+                    <div className="fees-report-student-inner">
+                      {r.student.photo_url ? (
+                        <img src={r.student.photo_url} alt="" />
+                      ) : (
+                        <span className="fees-report-avatar">{(r.student.name || "?").slice(0,1)}</span>
+                      )}
+                      <div>
+                        <strong>{r.student.name}</strong>
+                        <small>ID: {r.student.student_id || "—"} · {r.student.class_name}{r.student.section ? " (" + r.student.section + ")" : ""} · রোল {r.student.roll || "—"}</small>
+                        <small>ভর্তি: {r.student.admission_date ? formatDate(r.student.admission_date) : "—"}</small>
+                      </div>
+                    </div>
+                  </td>
+                  {r.monthlyBreakdown.map((item) => (
+                    <td key={item.year + "-" + item.month} className="fees-report-month-cell">
+                      <span className="fees-report-paid">জ: ৳{toBangla(item.paid)}</span>
+                      <span className="fees-report-due">ব: ৳{toBangla(item.due)}</span>
+                    </td>
+                  ))}
+                  <td className="fees-report-number">{toBangla(r.payable)}</td>
+                  <td className="fees-report-number fees-report-paid">{toBangla(r.paid)}</td>
+                  <td className="fees-report-number fees-report-due">{toBangla(r.due)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colSpan={2}>সর্বমোট ({toBangla(filtered.length)} জন)</td>
+                {reportPeriods.map((period) => {
+                  const p = filtered.reduce((sum, row) => {
+                    const item = row.monthlyBreakdown.find((m) => m.month === period.month && m.year === period.year);
+                    return sum + (item?.paid || 0);
+                  }, 0);
+                  const d = filtered.reduce((sum, row) => {
+                    const item = row.monthlyBreakdown.find((m) => m.month === period.month && m.year === period.year);
+                    return sum + (item?.due || 0);
+                  }, 0);
+                  return <td key={"total-" + period.year + "-" + period.month} className="fees-report-month-cell">জ: ৳{toBangla(p)}<br />ব: ৳{toBangla(d)}</td>;
+                })}
+                <td>{toBangla(totalPayable)}</td><td>{toBangla(totalPaid)}</td><td>{toBangla(totalDue)}</td>
+              </tr>
+            </tfoot>
+          </table>
         </div>
+        <footer className="fees-report-signatures">
+          <span>প্রস্তুতকারীর স্বাক্ষর</span><span>যাচাইকারীর স্বাক্ষর</span><span>অধ্যক্ষের স্বাক্ষর</span>
+        </footer>
       </div>
     </>
   );
