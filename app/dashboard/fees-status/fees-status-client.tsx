@@ -3,7 +3,17 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import StudentDetailModal from "./student-detail-modal";
-import { getFeePaymentsForMonth, getFeePaymentsForFeeMonthRange, lastDayOfMonth, todayDateKey } from "@/lib/financial";
+import {
+  getFeePaymentsForMonth,
+  getFeePaymentsForFeeMonthRange,
+  lastDayOfMonth,
+  todayDateKey,
+  feePeriodsInRange,
+  buildPaymentIndex,
+  summarizeStudentFees,
+  isStudentRelevantForPeriod,
+  type FeeMonthRow,
+} from "@/lib/financial";
 
 type Student = {
   id: number;
@@ -16,6 +26,7 @@ type Student = {
   guardian_phone: string | null;
   monthly_fee: number;
   discount: number;
+  admission_date?: string | null;
 };
 
 type Payment = {
@@ -35,6 +46,7 @@ type Row = {
   paid: number;
   due: number;
   status: "paid" | "unpaid" | "partial";
+  months: FeeMonthRow[];
 };
 
 const MONTHS = [
@@ -150,8 +162,6 @@ export default function FeesStatusClient({
     return () => { cancelled = true; };
   }, [filterMode, month, year, fromDate, toDate]);
 
-  const printPayments = payments;
-
   // হাইলাইটে স্ক্রল করি
   useEffect(() => {
     if (!highlight) return;
@@ -163,33 +173,31 @@ export default function FeesStatusClient({
 
   const classes = Array.from(new Set(students.map((s) => s.class_name)));
 
-  // Payable হিসাব
+  // Payable হিসাব — ভর্তির মাস থেকে শুরু; প্রতি মাসের বকেয়া আলাদাভাবে গণনা
   const rows: Row[] = useMemo(() => {
-    return students.map((s) => {
-      const sp = payments.filter((p) => p.student_id === s.id);
-      const paid = sp.reduce((sum, p) => sum + Number(p.amount), 0);
-      const monthlyPayable = Math.max(0, Number(s.monthly_fee || 0) - Number(s.discount || 0));
-      const payable =
-        filterMode === "month"
-          ? monthlyPayable
-          : monthlyPayable * countMonths(fromDate, toDate);
-      const due = Math.max(0, payable - paid);
+    const periods =
+      filterMode === "month"
+        ? [{ month, year }]
+        : feePeriodsInRange(fromDate, toDate);
+    const paymentIndex = buildPaymentIndex(payments);
 
-      let status: "paid" | "unpaid" | "partial";
-      if (payable <= 0 || paid >= payable) status = "paid";
-      else if (paid === 0) status = "unpaid";
-      else status = "partial";
-
-      return { student: s, payable, paid, due, status };
-    });
-  }, [students, payments, filterMode, fromDate, toDate]);
-
-  function countMonths(from: string, to: string): number {
-    if (!from || !to || from > to) return 0;
-    const fromMonth = Number(from.slice(0, 4)) * 12 + Number(from.slice(5, 7));
-    const toMonth = Number(to.slice(0, 4)) * 12 + Number(to.slice(5, 7));
-    return Math.max(0, toMonth - fromMonth + 1);
-  }
+    return students
+      .map((s) => {
+        const summary = summarizeStudentFees(s, periods, paymentIndex);
+        return {
+          student: s,
+          payable: summary.payable,
+          paid: summary.paid,
+          due: summary.due,
+          status: summary.status,
+          months: summary.months,
+          relevant: isStudentRelevantForPeriod(summary),
+        };
+      })
+      // নির্বাচিত সময়ে ভর্তি হয়নি (এবং কোনো টাকাও জমা নেই) — তালিকায় আসবে না
+      .filter((r) => r.relevant)
+      .map(({ relevant, ...row }) => row);
+  }, [students, payments, filterMode, month, year, fromDate, toDate]);
 
   const filtered = rows.filter((r) => {
     if (classFilter && r.student.class_name !== classFilter) return false;
@@ -245,8 +253,15 @@ export default function FeesStatusClient({
         <StudentDetailModal
           student={detailStudent}
           payments={payments.filter((p) => p.student_id === detailStudent.id)}
-          month={month}
-          year={year}
+          periodLabel={filterLabel}
+          summary={(() => {
+            const row = rows.find((r) => r.student.id === detailStudent.id);
+            return {
+              payable: row?.payable ?? 0,
+              paid: row?.paid ?? 0,
+              due: row?.due ?? 0,
+            };
+          })()}
           onClose={() => setDetailStudent(null)}
         />
       )}
@@ -290,7 +305,7 @@ export default function FeesStatusClient({
 
         {/* সারাংশ */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 mb-3">
-          <SummaryCard label="Total Students" value={toBangla(students.length)} color="#2563eb" />
+          <SummaryCard label="Total Students" value={toBangla(rows.length)} color="#2563eb" />
           <SummaryCard label="Paid" value={toBangla(paidCount)} color="#15803d" />
           <SummaryCard label="Partial" value={toBangla(partialCount)} color="#b45309" />
           <SummaryCard label="Unpaid" value={toBangla(unpaidOnly)} color="#b91c1c" />
@@ -597,28 +612,9 @@ export default function FeesStatusClient({
             </thead>
             <tbody>
               {filtered.map((r, i) => {
-                const netMonthlyFee = Math.max(0, Number(r.student.monthly_fee || 0) - Number(r.student.discount || 0));
-                const monthDues = (filterMode === "month"
-                  ? [{ month, year }]
-                  : (() => {
-                      const result: { month: number; year: number }[] = [];
-                      const from = new Date(fromDate + "T12:00:00");
-                      const to = new Date(toDate + "T12:00:00");
-                      const cursor = new Date(from.getFullYear(), from.getMonth(), 1, 12);
-                      const last = new Date(to.getFullYear(), to.getMonth(), 1, 12);
-                      while (cursor <= last) {
-                        result.push({ month: cursor.getMonth() + 1, year: cursor.getFullYear() });
-                        cursor.setMonth(cursor.getMonth() + 1);
-                      }
-                      return result;
-                    })()
-                ).map((period) => {
-                  const paidForMonth = printPayments
-                    .filter((p) => p.student_id === r.student.id && p.month === period.month && p.year === period.year)
-                    .reduce((sum, p) => sum + Number(p.amount || 0), 0);
-                  return { ...period, due: Math.max(0, netMonthlyFee - paidForMonth) };
-                }).filter((period) => period.due > 0);
-                const printDue = monthDues.reduce((sum, period) => sum + period.due, 0);
+                // শুধু ভর্তির মাস থেকে পরবর্তী মাসগুলোর বকেয়া (ভর্তির আগের মাস বাদ)
+                const monthDues = r.months.filter((period) => period.due > 0);
+                const printDue = r.due;
                 return (
                   <tr key={r.student.id} className="print-row">
                     <td className="border border-slate-400 px-1.5 py-2 text-center">{toBangla(i + 1)}</td>
@@ -667,29 +663,7 @@ export default function FeesStatusClient({
             <tfoot>
               <tr>
                 <td colSpan={6} className="border border-slate-500 px-2 py-2 text-right font-bold">Total ({toBangla(filtered.length)} জন)</td>
-                <td className="border border-slate-500 px-1.5 py-2 text-right font-bold">{toBangla(filtered.reduce((sum, r) => {
-                  const netMonthlyFee = Math.max(0, Number(r.student.monthly_fee || 0) - Number(r.student.discount || 0));
-                  const periods = filterMode === "month"
-                    ? [{ month, year }]
-                    : (() => {
-                        const result: { month: number; year: number }[] = [];
-                        const from = new Date(fromDate + "T12:00:00");
-                        const to = new Date(toDate + "T12:00:00");
-                        const cursor = new Date(from.getFullYear(), from.getMonth(), 1, 12);
-                        const last = new Date(to.getFullYear(), to.getMonth(), 1, 12);
-                        while (cursor <= last) {
-                          result.push({ month: cursor.getMonth() + 1, year: cursor.getFullYear() });
-                          cursor.setMonth(cursor.getMonth() + 1);
-                        }
-                        return result;
-                      })();
-                  return sum + periods.reduce((dueSum, period) => {
-                    const paidForMonth = printPayments
-                      .filter((p) => p.student_id === r.student.id && p.month === period.month && p.year === period.year)
-                      .reduce((paidSum, p) => paidSum + Number(p.amount || 0), 0);
-                    return dueSum + Math.max(0, netMonthlyFee - paidForMonth);
-                  }, 0);
-                }, 0))}</td>
+                <td className="border border-slate-500 px-1.5 py-2 text-right font-bold">{toBangla(filtered.reduce((sum, r) => sum + r.due, 0))}</td>
                 <td className="border border-slate-500"></td>
               </tr>
             </tfoot>

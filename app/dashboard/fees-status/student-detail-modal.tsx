@@ -35,19 +35,20 @@ const money = (amount: number) => `৳ ${amount.toLocaleString("bn-BD")}`;
 export default function StudentDetailModal({
   student,
   payments,
-  month,
-  year,
+  periodLabel,
+  summary,
   onClose,
 }: {
   student: Student;
   payments: Payment[];
-  month: number;
-  year: number;
+  periodLabel: string;
+  /** ভর্তির মাস থেকে গণনা করা হিসাব — তালিকার সাথে হুবহু মিলবে */
+  summary: { payable: number; paid: number; due: number };
   onClose: () => void;
 }) {
-  const payable = Math.max(0, Number(student.monthly_fee || 0) - Number(student.discount || 0));
-  const totalPaid = payments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
-  const due = Math.max(0, payable - totalPaid);
+  const payable = summary.payable;
+  const totalPaid = summary.paid;
+  const due = summary.due;
 
   function paymentMethod(method: string) {
     switch (method) {
@@ -84,7 +85,7 @@ export default function StudentDetailModal({
           </button>
         </header>
 
-        <h4 style={subTitle}>{MONTHS[month - 1]} {year} মাসের হিসাব</h4>
+        <h4 style={subTitle}>{periodLabel} এর হিসাব</h4>
 
         <div style={summaryGrid}>
           <MiniCard label="নির্ধারিত ফি" value={payable} />
@@ -95,7 +96,7 @@ export default function StudentDetailModal({
         <h4 style={subTitle}>পেমেন্ট হিস্ট্রি ({payments.length}টি)</h4>
 
         {payments.length === 0 ? (
-          <p style={empty}>এই মাসে কোনো পেমেন্ট পাওয়া যায়নি।</p>
+          <p style={empty}>এই সময়ে কোনো পেমেন্ট পাওয়া যায়নি।</p>
         ) : (
           <div style={tableWrap}>
             <table style={table}>
