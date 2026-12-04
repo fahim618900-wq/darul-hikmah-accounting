@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { todayDateKey } from "@/lib/financial";
 
 type Student = {
   id: number;
@@ -49,7 +50,7 @@ export default function StudentForm({
     guardian_name: student?.guardian_name || "",
     guardian_phone: student?.guardian_phone || "",
     address: student?.address || "",
-    admission_date: student?.admission_date || new Date().toISOString().split("T")[0],
+    admission_date: student?.admission_date || todayDateKey(),
     monthly_fee: student?.monthly_fee || 0,
     discount: student?.discount || 0,
     discount_reason: student?.discount_reason || "",
