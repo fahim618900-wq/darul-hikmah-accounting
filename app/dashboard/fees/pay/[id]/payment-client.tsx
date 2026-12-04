@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { isBeforeAdmission, admissionPeriod, netMonthlyFee } from "@/lib/financial";
 
 type Student = {
   id: number;
@@ -16,6 +17,7 @@ type Student = {
   guardian_phone: string | null;
   monthly_fee: number;
   discount: number;
+  admission_date?: string | null;
 };
 
 type ExistingPayment = {
@@ -68,8 +70,15 @@ export default function PaymentClient({
   const router = useRouter();
   const supabase = createClient();
 
-  const payable = Number(student.monthly_fee) - Number(student.discount || 0);
-  const remaining = Math.max(0, payable - paidThisMonth);
+  // মাসিক ফি ভর্তির মাস থেকে শুরু (ভর্তির আগের মাসে প্রাপ্য ০)
+  const payable = netMonthlyFee(student);
+  const currentMonthPayments = existingPayments.filter(
+    (p) => p.month === currentMonth && p.year === currentYear
+  );
+  const remaining = isBeforeAdmission(student, currentMonth, currentYear)
+    ? 0
+    : Math.max(0, payable - paidThisMonth);
+  const admission = admissionPeriod(student.admission_date);
 
   const [month, setMonth] = useState(currentMonth);
   const [year, setYear] = useState(currentYear);
@@ -91,7 +100,10 @@ export default function PaymentClient({
   const alreadyPaidInSelectedMonth = existingPayments
     .filter((p) => p.month === month && p.year === year)
     .reduce((sum, p) => sum + Number(p.amount), 0);
-  const remainingInSelectedMonth = Math.max(0, payable - alreadyPaidInSelectedMonth);
+  const selectedBeforeAdmission = isBeforeAdmission(student, month, year);
+  const remainingInSelectedMonth = selectedBeforeAdmission
+    ? 0
+    : Math.max(0, payable - alreadyPaidInSelectedMonth);
 
   async function handlePayment(e: React.FormEvent) {
     e.preventDefault();
@@ -99,6 +111,17 @@ export default function PaymentClient({
     setError("");
 
     const payAmount = Number(amount);
+
+    // ভর্তির আগের মাসের বেতন নেওয়া যাবে না (ভুল আয়/বকেয়া এড়াতে)
+    if (selectedBeforeAdmission && admission) {
+      setError(
+        `এই শিক্ষার্থী ${MONTHS[admission.month - 1]} ${admission.year} মাসে ভর্তি হয়েছে। ` +
+        `ভর্তির আগের মাসের (${MONTHS[month - 1]} ${year}) বেতন নেওয়া যাবে না।`
+      );
+      setLoading(false);
+      return;
+    }
+
     if (payAmount <= 0) {
       setError("সঠিক পরিমাণ দিন।");
       setLoading(false);
@@ -312,11 +335,11 @@ export default function PaymentClient({
           </div>
         </div>
 
-        {existingPayments.length > 0 && (
+        {currentMonthPayments.length > 0 && (
           <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
             <div className="text-[11px] text-slate-500 mb-2">এই মাসের পূর্বের পেমেন্ট:</div>
             <div className="space-y-1.5">
-              {existingPayments.map((p, i) => (
+              {currentMonthPayments.map((p, i) => (
                 <div key={i} className="flex justify-between text-xs">
                   <span className="text-slate-500">{p.payment_date}</span>
                   <span className="font-semibold text-emerald-600">৳{toBangla(p.amount)}</span>
@@ -372,6 +395,13 @@ export default function PaymentClient({
             />
           </div>
         </div>
+
+        {selectedBeforeAdmission && admission && (
+          <div className="mb-4 p-3 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-700">
+            এই শিক্ষার্থী <strong>{MONTHS[admission.month - 1]} {toBangla(admission.year)}</strong> মাসে ভর্তি হয়েছে।
+            ভর্তির আগের মাসের কোনো বেতন/বকেয়া নেই, তাই এই মাসে জমা নেওয়া যাবে না।
+          </div>
+        )}
 
         {/* নির্বাচিত মাসের তথ্য */}
         {alreadyPaidInSelectedMonth > 0 && (
