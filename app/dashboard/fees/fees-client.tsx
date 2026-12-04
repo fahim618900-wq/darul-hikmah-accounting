@@ -3,7 +3,12 @@
 import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { getFeePaymentsForMonth } from "@/lib/financial";
+import {
+  getFeePaymentsForMonth,
+  buildPaymentIndex,
+  summarizeStudentFees,
+  isStudentRelevantForPeriod,
+} from "@/lib/financial";
 
 type Student = {
   id: number;
@@ -16,6 +21,7 @@ type Student = {
   guardian_phone: string | null;
   monthly_fee: number;
   discount: number;
+  admission_date?: string | null;
 };
 
 type Payment = {
@@ -85,21 +91,25 @@ export default function FeesClient({ students }: { students: Student[] }) {
   const classes = Array.from(new Set(students.map((s) => s.class_name)));
 
   // ছাত্রভিত্তিক হিসাব
+  // ভর্তির মাস থেকে ফি শুরু; ভর্তির আগের মাসে প্রাপ্য/বকেয়া ০
   const rows: Row[] = useMemo(() => {
-    return students.map((s) => {
-      const sp = payments.filter((p) => p.student_id === s.id);
-      const paid = sp.reduce((sum, p) => sum + Number(p.amount), 0);
-      const payable = Math.max(0, Number(s.monthly_fee || 0) - Number(s.discount || 0));
-      const due = Math.max(0, payable - paid);
-
-      let status: "paid" | "unpaid" | "partial";
-      if (payable <= 0 || paid >= payable) status = "paid";
-      else if (paid === 0) status = "unpaid";
-      else status = "partial";
-
-      return { student: s, payable, paid, due, status };
-    });
-  }, [students, payments]);
+    const periods = [{ month, year }];
+    const paymentIndex = buildPaymentIndex(payments);
+    return students
+      .map((s) => {
+        const summary = summarizeStudentFees(s, periods, paymentIndex);
+        return {
+          student: s,
+          payable: summary.payable,
+          paid: summary.paid,
+          due: summary.due,
+          status: summary.status,
+          relevant: isStudentRelevantForPeriod(summary),
+        };
+      })
+      .filter((r) => r.relevant)
+      .map(({ relevant, ...row }) => row);
+  }, [students, payments, month, year]);
 
   const filtered = rows.filter((r) => {
     if (classFilter && r.student.class_name !== classFilter) return false;
@@ -164,7 +174,7 @@ export default function FeesClient({ students }: { students: Student[] }) {
 
       {/* সারাংশ কার্ড */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 mb-3">
-        <SummaryCard label="মোট শিক্ষার্থী" value={toBangla(students.length)} suffix="জন" color="#2563eb" />
+        <SummaryCard label="মোট শিক্ষার্থী" value={toBangla(rows.length)} suffix="জন" color="#2563eb" />
         <SummaryCard label="Paid" value={toBangla(paidCount)} suffix="জন" color="#15803d" />
         <SummaryCard label="Partial" value={toBangla(partialCount)} suffix="জন" color="#b45309" />
         <SummaryCard label="Unpaid" value={toBangla(unpaidCount)} suffix="জন" color="#b91c1c" />
