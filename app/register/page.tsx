@@ -8,6 +8,7 @@ export default function RegisterPage() {
   const supabase = createClient();
 
   const [fullName, setFullName] = useState("");
+  const [applyAsTeacher, setApplyAsTeacher] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -40,7 +41,10 @@ export default function RegisterPage() {
       email,
       password,
       options: {
-        data: { full_name: fullName },
+        data: {
+          full_name: fullName,
+          ...(applyAsTeacher ? { requested_role: "teacher" } : {}),
+        },
         emailRedirectTo: `${window.location.origin}/auth/callback`,
       },
     });
@@ -334,6 +338,26 @@ export default function RegisterPage() {
               />
             </div>
           </div>
+
+          {/* শিক্ষক হিসেবে আবেদন */}
+          <label
+            htmlFor="applyTeacher"
+            className="mb-4 flex cursor-pointer items-start gap-3 rounded-xl border border-teal-200 bg-teal-50/60 p-3"
+          >
+            <input
+              id="applyTeacher"
+              type="checkbox"
+              checked={applyAsTeacher}
+              onChange={(e) => setApplyAsTeacher(e.target.checked)}
+              className="mt-1 h-4 w-4 accent-teal-600"
+            />
+            <span className="text-sm leading-snug text-slate-700">
+              <span className="block font-semibold text-teal-800">আমি শিক্ষক হিসেবে যোগ দিতে চাই</span>
+              <span className="block text-xs text-slate-500">
+                কর্তৃপক্ষ অনুমোদন দিয়ে আপনাকে শ্রেণি বরাদ্দ করলে তবেই প্রবেশ করতে পারবেন।
+              </span>
+            </span>
+          </label>
 
           {/* ইমেইল */}
           <div className="reg-field">
