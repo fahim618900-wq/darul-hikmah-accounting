@@ -7,6 +7,11 @@ import IncomeExpenseReport from "./income-expense-report";
 import TransactionsReport from "./transactions-report";
 import StudentsReport from "./students-report";
 import EventsReport from "./events-report";
+import {
+  buildPaymentIndex,
+  summarizeStudentFees,
+  lastDayOfMonth,
+} from "@/lib/financial";
 
 type Student = any;
 type Payment = any;
@@ -107,14 +112,9 @@ export default function ReportsClient({
   const currentMonth = now.getMonth() + 1;
   const currentYear = now.getFullYear();
   const monthStart = `${currentYear}-${String(currentMonth).padStart(2, "0")}-01`;
-  const monthEnd = new Date(currentYear, currentMonth, 0).toISOString().split("T")[0];
+  const monthEnd = lastDayOfMonth(currentYear, currentMonth);
 
   const stats = useMemo(() => {
-    const totalPayable = students.reduce(
-      (sum, s) => sum + Number(s.monthly_fee || 0) - Number(s.discount || 0),
-      0
-    );
-
     const thisMonthPayments = payments.filter(
       (p) => p.month === currentMonth && p.year === currentYear
     );
@@ -122,6 +122,17 @@ export default function ReportsClient({
       (sum, p) => sum + Number(p.amount),
       0
     );
+
+    // চলতি মাসের প্রাপ্য ও বকেয়া — ভর্তির মাস থেকে গণনা (ভর্তির আগে ০)
+    const periods = [{ month: currentMonth, year: currentYear }];
+    const paymentIndex = buildPaymentIndex(thisMonthPayments);
+    let totalPayable = 0;
+    let totalDue = 0;
+    students.forEach((s: any) => {
+      const summary = summarizeStudentFees(s, periods, paymentIndex);
+      totalPayable += summary.payable;
+      totalDue += summary.due;
+    });
 
     const thisMonthIncomes = transactions.filter(
       (t: any) => t.type === "income" && t.date >= monthStart && t.date <= monthEnd
@@ -144,7 +155,7 @@ export default function ReportsClient({
       totalCollected,
       totalIncome,
       totalExpense,
-      due: totalPayable - totalCollected,
+      due: totalDue,
     };
   }, [students, payments, transactions, currentMonth, currentYear, monthStart, monthEnd]);
 

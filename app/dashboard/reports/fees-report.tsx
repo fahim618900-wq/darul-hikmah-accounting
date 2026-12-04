@@ -1,7 +1,15 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { isFeePaymentForMonth, isFeePaymentForPeriodRange, lastDayOfMonth } from "@/lib/financial";
+import {
+  isFeePaymentForMonth,
+  isFeePaymentForPeriodRange,
+  lastDayOfMonth,
+  feePeriodsInRange,
+  buildPaymentIndex,
+  summarizeStudentFees,
+  isStudentRelevantForPeriod,
+} from "@/lib/financial";
 
 type Student = {
   id: number;
@@ -12,6 +20,7 @@ type Student = {
   section: string | null;
   monthly_fee: number;
   discount: number;
+  admission_date?: string | null;
 };
 
 type Payment = {
@@ -90,43 +99,36 @@ export default function FeesReport({
     }
   }, [payments, filterMode, month, year, fromDate, toDate]);
 
-  // শিক্ষার্থীভিত্তিক হিসাব
+  // শিক্ষার্থীভিত্তিক হিসাব — ভর্তির মাস থেকে শুরু, প্রতি মাসের হিসাব আলাদাভাবে
   const rows = useMemo(() => {
-    return students.map((s) => {
-      const sp = filteredPayments.filter((p) => p.student_id === s.id);
-      const paid = sp.reduce((sum, p) => sum + Number(p.amount), 0);
+    const periods =
+      filterMode === "month"
+        ? [{ month, year }]
+        : feePeriodsInRange(fromDate, toDate);
+    const paymentIndex = buildPaymentIndex(filteredPayments);
 
-      // প্রাপ্য হিসাব — মাস অনুযায়ী বা মাস সংখ্যা × বেতন
-      let payable: number;
-      if (filterMode === "month") {
-        payable = Math.max(0, Number(s.monthly_fee || 0) - Number(s.discount || 0));
-      } else {
-        const months = countMonths(fromDate, toDate);
-        payable = Math.max(0, Number(s.monthly_fee || 0) - Number(s.discount || 0)) * months;
-      }
+    return students
+      .map((s) => {
+        const summary = summarizeStudentFees(s, periods, paymentIndex);
+        const sp = filteredPayments.filter((p) => p.student_id === s.id);
+        const sorted = [...sp].sort(
+          (a, b) => new Date(b.payment_date).getTime() - new Date(a.payment_date).getTime()
+        );
+        const lastReceiptNo = sorted[0]?.receipt_no || null;
 
-      const due = Math.max(0, payable - paid);
-
-      let status: "paid" | "unpaid" | "partial";
-      if (payable <= 0 || paid >= payable) status = "paid";
-      else if (paid === 0) status = "unpaid";
-      else status = "partial";
-
-      const sorted = [...sp].sort(
-        (a, b) => new Date(b.payment_date).getTime() - new Date(a.payment_date).getTime()
-      );
-      const lastReceiptNo = sorted[0]?.receipt_no || null;
-
-      return { student: s, payable, paid, due, status, lastReceiptNo };
-    });
-  }, [students, filteredPayments, filterMode, fromDate, toDate]);
-
-  function countMonths(from: string, to: string): number {
-    if (!from || !to || from > to) return 0;
-    const first = Number(from.slice(0, 4)) * 12 + Number(from.slice(5, 7));
-    const last = Number(to.slice(0, 4)) * 12 + Number(to.slice(5, 7));
-    return Math.max(0, last - first + 1);
-  }
+        return {
+          student: s,
+          payable: summary.payable,
+          paid: summary.paid,
+          due: summary.due,
+          status: summary.status,
+          lastReceiptNo,
+          relevant: isStudentRelevantForPeriod(summary),
+        };
+      })
+      // সময়কালে ভর্তি হয়নি (এবং কোনো টাকাও জমা নেই) — তালিকায় আসবে না
+      .filter((r) => r.relevant);
+  }, [students, filteredPayments, filterMode, month, year, fromDate, toDate]);
 
   const filtered = rows.filter((r) => {
     if (classFilter && r.student.class_name !== classFilter) return false;
