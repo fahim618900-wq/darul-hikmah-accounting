@@ -15,7 +15,18 @@ import {
   Legend,
 } from "recharts";
 import { Users, TrendingUp, Wallet, AlertCircle, DollarSign, BookOpen, Receipt, PlusCircle, FileText, ArrowUpRight } from "lucide-react";
-import { isDateInMonth, isDateInRange, lastDayOfMonth, calculateFinancialTotals, isFeePaymentForMonth, isFeePaymentForPeriodRange } from "@/lib/financial";
+import {
+  isDateInMonth,
+  isDateInRange,
+  lastDayOfMonth,
+  calculateFinancialTotals,
+  isFeePaymentForMonth,
+  isFeePaymentForPeriodRange,
+  feePeriodsInRange,
+  buildPaymentIndex,
+  summarizeStudentFees,
+  payableForMonth,
+} from "@/lib/financial";
 
 type Student = {
   id: number;
@@ -23,6 +34,7 @@ type Student = {
   discount: number;
   class_name: string;
   status: string;
+  admission_date?: string | null;
 };
 
 type Payment = {
@@ -157,28 +169,25 @@ export default function DashboardClient({
   const stats = useMemo(() => {
     const activeStudents = students.length;
 
-    const monthlyPayable = students.reduce(
-      (sum, s) => sum + Math.max(0, Number(s.monthly_fee || 0) - Number(s.discount || 0)),
-      0
-    );
-    const rangeMonthCount = (() => {
-      if (filterMode === "month") return 1;
-      if (!fromDate || !toDate || fromDate > toDate) return 0;
-      return Math.max(0, (Number(toDate.slice(0, 4)) - Number(fromDate.slice(0, 4))) * 12
-        + Number(toDate.slice(5, 7)) - Number(fromDate.slice(5, 7)) + 1);
-    })();
-    const totalPayable = monthlyPayable * rangeMonthCount;
+    // প্রাপ্য ও বকেয়া: প্রতিটি শিক্ষার্থীর ভর্তির মাস থেকে, মাস ধরে ধরে গণনা
+    const feePeriods =
+      filterMode === "month"
+        ? [{ month: selectedMonth, year: selectedYear }]
+        : feePeriodsInRange(fromDate, toDate);
+    const feePaymentIndex = buildPaymentIndex(filtered.fFeePeriodPayments);
+    let totalPayable = 0;
+    let totalDue = 0;
+    for (const s of students) {
+      const summary = summarizeStudentFees(s, feePeriods, feePaymentIndex);
+      totalPayable += summary.payable;
+      totalDue += summary.due;
+    }
 
     // Cash collected this period uses payment_date; fee dues use month/year allocation.
     const totalCollected = filtered.fPayments.reduce(
       (s, p) => s + Number(p.amount || 0),
       0
     );
-    const feePeriodCollected = filtered.fFeePeriodPayments.reduce(
-      (s, p) => s + Number(p.amount || 0),
-      0
-    );
-    const totalDue = totalPayable - feePeriodCollected;
 
     const financialRows = [
       ...filtered.fIncomes.map((i) => ({ source: "direct-income" as const, type: "income" as const, date: i.entry_date, amount: Number(i.amount) || 0, id: 0, category: null, ref_no: null, description: null })),
@@ -199,7 +208,7 @@ export default function DashboardClient({
       totalExpense,
       balance,
     };
-  }, [students, filtered, filterMode, fromDate, toDate]);
+  }, [students, filtered, filterMode, selectedMonth, selectedYear, fromDate, toDate]);
 
   // লাইন চার্ট — মাসিক বেতন আদায়ের শতাংশ (সবসময় ১২ মাস, নির্বাচিত বছরের)
   const lineData = useMemo(() => {
@@ -215,15 +224,17 @@ export default function DashboardClient({
         if (paidMonth >= 1 && paidMonth <= 12) monthly[paidMonth] = (monthly[paidMonth] || 0) + Number(p.amount);
       });
 
-    const monthlyPayable = students.reduce(
-      (sum, student) => sum + (Number(student.monthly_fee) - Number(student.discount || 0)),
-      0
-    );
-
-    return Object.entries(monthly).map(([m, amount]) => ({
-      name: MONTHS_SHORT[Number(m) - 1],
-      collectionRate: monthlyPayable > 0 ? Math.round((amount / monthlyPayable) * 100) : 0,
-    }));
+    return Object.entries(monthly).map(([m, amount]) => {
+      // সেই মাসে যারা ভর্তি ছিল শুধু তাদের প্রাপ্য ধরা হয়
+      const monthlyPayable = students.reduce(
+        (sum, student) => sum + payableForMonth(student, Number(m), chartYear),
+        0
+      );
+      return {
+        name: MONTHS_SHORT[Number(m) - 1],
+        collectionRate: monthlyPayable > 0 ? Math.round((amount / monthlyPayable) * 100) : 0,
+      };
+    });
   }, [payments, students, filterMode, selectedYear, fromDate]);
 
   // বার — শ্রেণিভিত্তিক শিক্ষার্থী

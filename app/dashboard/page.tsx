@@ -16,7 +16,7 @@ export default async function DashboardPage() {
     supabase.from("profiles").select("full_name, role").eq("id", user?.id).single(),
     supabase
       .from("students")
-      .select("id, monthly_fee, discount, class_name, status")
+      .select("id, monthly_fee, discount, class_name, status, admission_date")
       .eq("status", "active")
       .or("is_deleted.eq.false,is_deleted.is.null")
       .is("deleted_at", null),

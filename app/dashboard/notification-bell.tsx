@@ -3,6 +3,12 @@
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import {
+  buildPaymentIndex,
+  summarizeStudentFees,
+  lastDayOfMonth,
+  todayDateKey,
+} from "@/lib/financial";
 
 type Notification = {
   key: string;
@@ -66,37 +72,37 @@ export default function NotificationBell({ userId }: { userId: string }) {
       const currentMonth = now.getMonth() + 1;
       const currentYear = now.getFullYear();
       const monthStart = `${currentYear}-${String(currentMonth).padStart(2, "0")}-01`;
-      const monthEnd = new Date(currentYear, currentMonth, 0)
-        .toISOString()
-        .split("T")[0];
-      const today = now.toISOString().split("T")[0];
+      const monthEnd = lastDayOfMonth(currentYear, currentMonth);
+      const today = todayDateKey();
 
       const list: Notification[] = [];
 
       const { data: students } = await supabase
         .from("students")
-        .select("id, monthly_fee, discount")
-        .eq("status", "active");
+        .select("id, monthly_fee, discount, admission_date")
+        .eq("status", "active")
+        .or("is_deleted.eq.false,is_deleted.is.null")
+        .is("deleted_at", null);
 
       const { data: payments } = await supabase
         .from("fee_payments")
-        .select("student_id, amount")
+        .select("student_id, amount, month, year")
         .eq("month", currentMonth)
-        .eq("year", currentYear);
+        .eq("year", currentYear)
+        .or("is_deleted.eq.false,is_deleted.is.null")
+        .is("deleted_at", null);
 
-      const paidMap: Record<number, number> = {};
-      (payments || []).forEach((p) => {
-        paidMap[p.student_id] = (paidMap[p.student_id] || 0) + Number(p.amount);
-      });
+      // ভর্তির মাস থেকে বকেয়া গণনা — ভর্তির আগের মাসে কোনো বকেয়া নেই
+      const paymentIndex = buildPaymentIndex(payments || []);
+      const periods = [{ month: currentMonth, year: currentYear }];
 
       let dueCount = 0;
       let dueAmount = 0;
       (students || []).forEach((s) => {
-        const payable = Number(s.monthly_fee || 0) - Number(s.discount || 0);
-        const paid = paidMap[s.id] || 0;
-        if (paid < payable) {
+        const summary = summarizeStudentFees(s, periods, paymentIndex);
+        if (summary.due > 0) {
           dueCount++;
-          dueAmount += payable - paid;
+          dueAmount += summary.due;
         }
       });
 
@@ -114,6 +120,8 @@ export default function NotificationBell({ userId }: { userId: string }) {
       const { data: newStudents } = await supabase
         .from("students")
         .select("id")
+        .or("is_deleted.eq.false,is_deleted.is.null")
+        .is("deleted_at", null)
         .gte("admission_date", monthStart)
         .lte("admission_date", monthEnd);
 
@@ -130,7 +138,9 @@ export default function NotificationBell({ userId }: { userId: string }) {
       const { data: todayPayments } = await supabase
         .from("fee_payments")
         .select("amount")
-        .eq("payment_date", today);
+        .eq("payment_date", today)
+        .or("is_deleted.eq.false,is_deleted.is.null")
+        .is("deleted_at", null);
 
       const todayTotal = (todayPayments || []).reduce(
         (s, p) => s + Number(p.amount),
