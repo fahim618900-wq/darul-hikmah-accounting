@@ -99,6 +99,7 @@ export default async function DashboardLayout({
   { href: "/dashboard/reports", label: "রিপোর্ট", roles: ["admin", "accountant", "viewer"] },
   { href: "/admin/users", label: "ব্যবহারকারী", roles: ["admin"] },
   { href: "/admin/teachers", label: "শিক্ষক", roles: ["admin"] },
+  { href: "/admin/attendance", label: "হাজিরা", roles: ["admin"] },
   { href: "/admin/audit-logs", label: "অডিট লগ", roles: ["admin"] },
   { href: "/admin/closed-months", label: "মাস বন্ধ", roles: ["admin"] },
   { href: "/admin/settings", label: "সেটিংস", roles: ["admin"] },

@@ -27,7 +27,13 @@ function toBangla(input: string | number): string {
   return String(input).replace(/[0-9]/g, (d) => map[d]);
 }
 
-export default function NotificationBell({ userId }: { userId: string }) {
+export default function NotificationBell({
+  userId,
+  teacherMode = false,
+}: {
+  userId: string;
+  teacherMode?: boolean;
+}) {
   const supabase = createClient();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -76,6 +82,9 @@ export default function NotificationBell({ userId }: { userId: string }) {
       const today = todayDateKey();
 
       const list: Notification[] = [];
+
+      // আর্থিক ও অ্যাডমিন সংক্রান্ত বার্তা শিক্ষকের জন্য নয়
+      if (!teacherMode) {
 
       const { data: students } = await supabase
         .from("students")
@@ -208,6 +217,25 @@ export default function NotificationBell({ userId }: { userId: string }) {
           color: "#7c3aed",
         });
       }
+
+      }
+
+      // হাজিরা যাচাই (নিজে নিজে চলে; একই বার্তা দুইবার তৈরি হয় না) + ব্যক্তিগত বার্তা
+      await supabase.rpc("run_attendance_checks");
+      const { data: inbox } = await supabase
+        .from("notifications")
+        .select("id, type, title, body, link")
+        .order("created_at", { ascending: false })
+        .limit(30);
+
+      const dbList: Notification[] = (inbox || []).map((n) => ({
+        key: `db-${n.id}`,
+        title: toBangla(n.title),
+        description: toBangla(n.body || ""),
+        link: n.link || (teacherMode ? "/teacher/attendance" : "/admin/attendance"),
+        color: n.type === "missing" ? "#b91c1c" : "#b45309",
+      }));
+      list.unshift(...dbList);
 
       setNotifications(list);
 

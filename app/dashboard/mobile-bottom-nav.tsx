@@ -132,6 +132,7 @@ const MORE_LINKS: { href: string; label: string; icon: string; roles: string[] }
   { href: "/dashboard/expenses", label: "ব্যয়", icon: "expense", roles: ["admin", "accountant"] },
   { href: "/admin/users", label: "ব্যবহারকারী", icon: "users", roles: ["admin"] },
   { href: "/admin/teachers", label: "শিক্ষক", icon: "users", roles: ["admin"] },
+  { href: "/admin/attendance", label: "হাজিরা", icon: "check", roles: ["admin"] },
   { href: "/admin/audit-logs", label: "অডিট লগ", icon: "history", roles: ["admin"] },
   { href: "/admin/closed-months", label: "মাস বন্ধ", icon: "lock", roles: ["admin"] },
   { href: "/admin/settings", label: "সেটিংস", icon: "settings", roles: ["admin"] },
