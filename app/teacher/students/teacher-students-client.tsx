@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import TeacherStudentForm, { type TeacherStudent } from "./teacher-student-form";
 import { toBangla } from "@/lib/bangla";
 
@@ -116,7 +117,7 @@ export default function TeacherStudentsClient({
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="truncate font-semibold text-slate-900 dark:text-white">{s.name}</div>
+                    <Link href={`/teacher/students/${s.id}`} className="block truncate font-semibold text-slate-900 hover:text-teal-700 dark:text-white">{s.name}</Link>
                     <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                       {s.class_name} · রোল {s.roll ? toBangla(s.roll) : "—"}
                       {s.section ? ` · ${s.section}` : ""}
@@ -130,12 +131,20 @@ export default function TeacherStudentsClient({
                   </div>
                   <StatusBadge status={s.status} />
                 </div>
-                <button
-                  onClick={() => openEdit(s)}
-                  className="mt-3 w-full rounded-xl bg-slate-100 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"
-                >
-                  সম্পাদনা
-                </button>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <Link
+                    href={`/teacher/students/${s.id}`}
+                    className="rounded-xl bg-teal-50 py-2 text-center text-sm font-semibold text-teal-700 transition hover:bg-teal-100 dark:bg-teal-900/30 dark:text-teal-300"
+                  >
+                    প্রোফাইল
+                  </Link>
+                  <button
+                    onClick={() => openEdit(s)}
+                    className="rounded-xl bg-slate-100 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    সম্পাদনা
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -158,7 +167,7 @@ export default function TeacherStudentsClient({
                 {filtered.map((s) => (
                   <tr key={s.id} className="border-b border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50">
                     <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{s.roll ? toBangla(s.roll) : "—"}</td>
-                    <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">{s.name}</td>
+                    <td className="px-4 py-3 font-medium text-slate-900 dark:text-white"><Link href={`/teacher/students/${s.id}`} className="hover:text-teal-700 hover:underline">{s.name}</Link></td>
                     <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
                       {s.class_name}
                       {s.section ? ` (${s.section})` : ""}
@@ -166,7 +175,13 @@ export default function TeacherStudentsClient({
                     <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{s.guardian_name || "—"}</td>
                     <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{s.guardian_phone || "—"}</td>
                     <td className="px-4 py-3"><StatusBadge status={s.status} /></td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="space-x-2 px-4 py-3 text-right">
+                      <Link
+                        href={`/teacher/students/${s.id}`}
+                        className="rounded-lg bg-teal-50 px-3 py-1.5 text-xs font-medium text-teal-700 transition hover:bg-teal-100 dark:bg-teal-900/30 dark:text-teal-300"
+                      >
+                        প্রোফাইল
+                      </Link>
                       <button
                         onClick={() => openEdit(s)}
                         className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"
