@@ -380,3 +380,45 @@
     font-size: 0.78rem;
   }
 }
+
+
+/* Fees report: A4 landscape multi-page print and export */
+@import url("https://fonts.maateen.me/kalpurush/font.css");
+@media print {
+  @page { size: A4 landscape; margin: 8mm; }
+  body.printing-fees-report { background:#fff!important; color:#111827!important; }
+  body.printing-fees-report * { -webkit-print-color-adjust:exact!important; print-color-adjust:exact!important; }
+  body.printing-fees-report .no-print,
+  body.printing-fees-report .print\\:hidden { display:none!important; }
+  body.printing-fees-report .fees-report-charts { display:block!important; margin:0 0 7mm!important; break-after:page; }
+  body.printing-fees-report .fees-report-charts > div:first-child { display:grid!important; grid-template-columns:repeat(4,minmax(0,1fr))!important; gap:5px!important; }
+  body.printing-fees-report .fees-report-charts > div:first-child > div { padding:6px!important; }
+  body.printing-fees-report .fees-report-charts .grid { display:grid!important; grid-template-columns:repeat(2,minmax(0,1fr))!important; gap:6px!important; }
+  body.printing-fees-report .fees-report-charts .print-chart { height:155px!important; min-height:155px!important; }
+  body.printing-fees-report .fees-report-charts .rounded-2xl { padding:6px!important; border:1px solid #cbd5e1!important; break-inside:avoid; }
+  body.printing-fees-report .fees-report-print { display:block!important; visibility:visible!important; width:100%!important; }
+  body.printing-fees-report .fees-report-header { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; border-bottom:2px solid #0f766e; padding-bottom:5px; margin-bottom:6px; }
+  body.printing-fees-report .fees-report-header h1 { font-size:16px!important; font-weight:700; color:#0f766e!important; margin:0 0 2px!important; }
+  body.printing-fees-report .fees-report-header p { font-size:8px!important; margin:0!important; color:#475569!important; }
+  body.printing-fees-report .fees-report-meta { display:grid; grid-template-columns:repeat(2,auto); gap:2px 12px; font-size:8px!important; }
+  body.printing-fees-report .fees-report-summary { display:flex; justify-content:space-between; gap:8px; padding:5px 7px; margin-bottom:6px; background:#f1f5f9!important; border:1px solid #cbd5e1; font-size:8px!important; }
+  body.printing-fees-report .fees-report-table { width:100%!important; border-collapse:collapse!important; table-layout:auto!important; font-size:7.5px!important; }
+  body.printing-fees-report .fees-report-table th, body.printing-fees-report .fees-report-table td { border:1px solid #94a3b8!important; padding:3px 2px!important; vertical-align:middle!important; }
+  body.printing-fees-report .fees-report-table th { background:#0f766e!important; color:#fff!important; text-align:center!important; }
+  body.printing-fees-report .fees-report-table thead { display:table-header-group!important; }
+  body.printing-fees-report .fees-report-table tr { break-inside:avoid!important; page-break-inside:avoid!important; }
+  body.printing-fees-report .fees-report-table tfoot { display:table-row-group!important; font-weight:700!important; background:#e2e8f0!important; }
+  body.printing-fees-report .fees-report-student { min-width:48mm; }
+  body.printing-fees-report .fees-report-student-inner { display:flex; align-items:center; gap:5px; min-width:48mm; }
+  body.printing-fees-report .fees-report-student img, body.printing-fees-report .fees-report-avatar { width:25px!important; height:25px!important; border-radius:50%; object-fit:cover; flex:none; }
+  body.printing-fees-report .fees-report-avatar { display:flex; align-items:center; justify-content:center; background:#e0f2fe; color:#0369a1; font-weight:700; }
+  body.printing-fees-report .fees-report-student strong { display:block; font-size:8px!important; }
+  body.printing-fees-report .fees-report-student small { display:block; font-size:6.5px!important; color:#475569!important; }
+  body.printing-fees-report .fees-report-month-cell { text-align:center!important; white-space:nowrap; font-size:6.5px!important; line-height:1.35!important; min-width:13mm; }
+  body.printing-fees-report .fees-report-paid { color:#047857!important; }
+  body.printing-fees-report .fees-report-due { color:#b91c1c!important; }
+  body.printing-fees-report .fees-report-number { text-align:right!important; white-space:nowrap; }
+  body.printing-fees-report .fees-report-center { text-align:center!important; }
+  body.printing-fees-report .fees-report-signatures { display:flex; justify-content:space-around; margin-top:18mm; font-size:8px!important; }
+  body.printing-fees-report .fees-report-signatures span { min-width:35mm; text-align:center; border-top:1px solid #64748b; padding-top:3px; }
+}
