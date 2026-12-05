@@ -116,12 +116,16 @@ export default function TeacherStudentsClient({
                 className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <Link href={`/teacher/students/${s.id}`} className="block truncate font-semibold text-slate-900 hover:text-teal-700 dark:text-white">{s.name}</Link>
-                    <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                      {s.class_name} · রোল {s.roll ? toBangla(s.roll) : "—"}
-                      {s.section ? ` · ${s.section}` : ""}
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-slate-100 text-sm font-bold text-slate-500 dark:border-slate-700 dark:bg-slate-800">
+                      {s.photo_url ? <img src={s.photo_url} alt={s.name} className="h-full w-full object-cover" /> : s.name.charAt(0)}
                     </div>
+                    <div className="min-w-0">
+                      <Link href={`/teacher/students/${s.id}`} className="block truncate font-semibold text-slate-900 hover:text-teal-700 dark:text-white">{s.name}</Link>
+                      <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">শ্রেণি: {s.class_name}{s.section ? ` · ${s.section}` : ""} · রোল: {s.roll ? toBangla(s.roll) : "—"}</div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">আইডি: {s.student_id || "—"}</div>
+                    </div>
+                  </div>
                     {s.guardian_name && (
                       <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         অভিভাবক: {s.guardian_name}
@@ -167,7 +171,12 @@ export default function TeacherStudentsClient({
                 {filtered.map((s) => (
                   <tr key={s.id} className="border-b border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50">
                     <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{s.roll ? toBangla(s.roll) : "—"}</td>
-                    <td className="px-4 py-3 font-medium text-slate-900 dark:text-white"><Link href={`/teacher/students/${s.id}`} className="hover:text-teal-700 hover:underline">{s.name}</Link></td>
+                    <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-xs font-bold text-slate-500 dark:bg-slate-800">{s.photo_url ? <img src={s.photo_url} alt={s.name} className="h-full w-full object-cover" /> : s.name.charAt(0)}</div>
+                        <div className="min-w-0"><Link href={`/teacher/students/${s.id}`} className="hover:text-teal-700 hover:underline">{s.name}</Link><div className="text-[10px] font-normal text-slate-500">আইডি: {s.student_id || "—"} · রোল: {s.roll || "—"}</div></div>
+                      </div>
+                    </td>
                     <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
                       {s.class_name}
                       {s.section ? ` (${s.section})` : ""}
