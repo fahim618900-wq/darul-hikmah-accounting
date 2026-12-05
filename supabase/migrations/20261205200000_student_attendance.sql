@@ -353,6 +353,9 @@ declare
   v_candidates text[] := array[
     'student_attendance',
     'app_notifications',
+    'attendance_records',
+    'attendance_sessions',
+    'notifications',
     'payment_receipt_items',
     'payment_receipts',
     'student_advance_ledger',
