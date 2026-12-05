@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { todayDateKey } from "@/lib/financial";
@@ -65,6 +65,27 @@ export default function StudentForm({
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [photoPreview, setPhotoPreview] = useState(student?.photo_url || "");
+  const [numberPreview, setNumberPreview] = useState({ student_id: student?.student_id || "তৈরি হচ্ছে...", roll: student?.roll || "তৈরি হচ্ছে..." });
+
+  useEffect(() => {
+    if (student) return;
+    let cancelled = false;
+    async function loadNumbers() {
+      setNumberPreview({ student_id: "তৈরি হচ্ছে...", roll: "তৈরি হচ্ছে..." });
+      const { data, error } = await supabase.rpc("preview_student_numbers", {
+        p_class_name: form.class_name,
+        p_admission_date: form.admission_date || todayDateKey(),
+      });
+      if (cancelled) return;
+      if (error || !data?.length) {
+        setNumberPreview({ student_id: "SQL চালু হলে দেখাবে", roll: "SQL চালু হলে দেখাবে" });
+        return;
+      }
+      setNumberPreview({ student_id: data[0].student_id, roll: data[0].roll });
+    }
+    loadNumbers();
+    return () => { cancelled = true; };
+  }, [student, form.class_name, form.admission_date]);
 
   function update(field: string, value: string | number) {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -148,6 +169,7 @@ export default function StudentForm({
 
     const payload = {
       ...form,
+      ...(student ? {} : { student_id: null, roll: null }),
       monthly_fee: Number(form.monthly_fee) || 0,
       discount: Number(form.discount) || 0,
       photo_url: form.photo_url || null,
@@ -304,19 +326,19 @@ export default function StudentForm({
                 <Field label="রোল নম্বর">
                   <input
                     type="text"
-                    value={form.roll}
-                    onChange={(e) => update("roll", e.target.value)}
-                    placeholder="১, ২, ৩..."
-                    className={inputClass}
+                    value={student ? form.roll : numberPreview.roll}
+                    readOnly
+                    placeholder="স্বয়ংক্রিয়"
+                    className={`${inputClass} bg-slate-100 dark:bg-slate-700`}
                   />
                 </Field>
                 <Field label="শিক্ষার্থী আইডি">
                   <input
                     type="text"
-                    value={form.student_id}
-                    onChange={(e) => update("student_id", e.target.value)}
-                    placeholder="যেমন: ST-001"
-                    className={inputClass}
+                    value={student ? form.student_id : numberPreview.student_id}
+                    readOnly
+                    placeholder="স্বয়ংক্রিয়"
+                    className={`${inputClass} bg-slate-100 dark:bg-slate-700`}
                   />
                 </Field>
               </div>
