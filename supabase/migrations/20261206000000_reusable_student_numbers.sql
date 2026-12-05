@@ -63,6 +63,7 @@ begin
       where s.class_name = p_class_name
         and s.roll ~ '^[0-9]+$'
         and s.status = 'active'
+        and coalesce(s.is_deleted, false) = false
             ), 0) + 1
   ) as candidate(n)
   where not exists (
@@ -71,6 +72,7 @@ begin
     where s.class_name = p_class_name
       and s.roll = candidate.n::text
       and s.status = 'active'
+      and coalesce(s.is_deleted, false) = false
         )
   order by candidate.n
   limit 1;
@@ -85,7 +87,27 @@ $$;
 revoke all on function public.preview_student_numbers(text, date) from public;
 grant execute on function public.preview_student_numbers(text, date) to authenticated;
 
--- Only active students reserve a roll within their class.
+-- Remove legacy duplicate active rolls before enforcing uniqueness.
+drop trigger if exists students_assign_numbers on public.students;
+
+with ranked as (
+  select id,
+         row_number() over (
+           partition by class_name, roll
+           order by id
+         ) as position
+  from public.students
+  where status = 'active'
+    and coalesce(is_deleted, false) = false
+    and roll is not null
+)
+update public.students s
+set roll = null
+from ranked r
+where s.id = r.id
+  and r.position > 1;
+
+-- Only active, non-deleted students reserve a roll within their class.
 drop index if exists public.students_active_class_roll_unique;
 create unique index students_active_class_roll_unique
   on public.students (class_name, roll)
@@ -108,20 +130,19 @@ begin
     -- Student identity is permanent: never transfer or edit an existing ID.
     new.student_id := old.student_id;
 
-    -- If a student becomes inactive, their roll is released. If reactivated,
-    -- the unique index ensures that an occupied roll cannot be duplicated.
-    if new.status is distinct from old.status
-       and new.status = 'inactive' then
+    -- Inactive students release their roll but keep their permanent ID.
+    if new.status is distinct from old.status and new.status = 'inactive' then
       return new;
     end if;
 
-    -- Keep explicitly changed roll values; the unique index validates them.
-    if new.roll is distinct from old.roll then
+    -- Reactivation gets the first available roll; it does not reclaim an occupied one.
+    if new.status is distinct from old.status and new.status = 'active' then
+      new.roll := null;
+    elsif new.roll is distinct from old.roll then
+      -- Manually selected rolls are checked by the unique index.
       return new;
-    end if;
-
-    -- A class transfer without a manually selected roll gets the first free roll.
-    if new.class_name is distinct from old.class_name then
+    elsif new.class_name is distinct from old.class_name then
+      -- A class transfer gets the first available roll in the destination class.
       new.roll := null;
     else
       return new;
