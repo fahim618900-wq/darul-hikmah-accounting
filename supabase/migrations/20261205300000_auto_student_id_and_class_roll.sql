@@ -42,7 +42,7 @@ begin
     and s.roll ~ '^[0-9]+$';
 
   return query
-    select v_year::text || lpad(v_next_id::text, 3, '0'),
+    select v_year::text || case when length(v_next_id::text) < 3 then lpad(v_next_id::text, 3, '0') else v_next_id::text end,
            v_next_roll::text;
 end;
 $$;
