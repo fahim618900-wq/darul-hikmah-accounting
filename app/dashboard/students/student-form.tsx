@@ -169,7 +169,7 @@ export default function StudentForm({
 
     const payload = {
       ...form,
-      ...(student ? {} : { student_id: null, roll: null }),
+      ...(student ? { student_id: student.student_id } : { student_id: null, roll: null }),
       monthly_fee: Number(form.monthly_fee) || 0,
       discount: Number(form.discount) || 0,
       photo_url: form.photo_url || null,
@@ -327,9 +327,10 @@ export default function StudentForm({
                   <input
                     type="text"
                     value={student ? form.roll : numberPreview.roll}
-                    readOnly
+                    onChange={(e) => student && update("roll", e.target.value)}
+                    readOnly={!student}
                     placeholder="স্বয়ংক্রিয়"
-                    className={`${inputClass} bg-slate-100 dark:bg-slate-700`}
+                    className={`${inputClass} ${student ? "" : "bg-slate-100 dark:bg-slate-700"}`}
                   />
                 </Field>
                 <Field label="শিক্ষার্থী আইডি">
