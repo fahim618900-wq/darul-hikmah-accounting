@@ -13,7 +13,7 @@ export default async function TeacherStudentsPage({
     ? await supabase
         .from("students")
         .select(
-          "id, student_id, name, class_name, section, roll, gender, guardian_name, guardian_phone, address, admission_date, blood_group, emergency_contact, status"
+          "id, student_id, name, class_name, section, roll, gender, guardian_name, guardian_phone, address, admission_date, blood_group, emergency_contact, status, photo_url"
         )
         .in("class_name", classes)
         .or("is_deleted.eq.false,is_deleted.is.null")
