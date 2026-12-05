@@ -2,11 +2,12 @@ import Link from "next/link";
 import { requireTeacher } from "@/lib/auth";
 import LogoutButton from "../dashboard/logout-button";
 import ThemeToggle from "../dashboard/theme-toggle";
+import NotificationBell from "../dashboard/notification-bell";
 import { TeacherDesktopNav, TeacherBottomNav } from "./teacher-nav";
 
 export default async function TeacherLayout({ children }: { children: React.ReactNode }) {
   // সার্ভার-সাইড গার্ড: teacher না হলে এখানেই redirect হবে
-  const { fullName, isHeld, heldReason } = await requireTeacher();
+  const { user, fullName, isHeld, heldReason } = await requireTeacher();
 
   if (isHeld) {
     return (
@@ -53,6 +54,7 @@ export default async function TeacherLayout({ children }: { children: React.Reac
           <TeacherDesktopNav />
 
           <div className="flex shrink-0 items-center gap-2">
+            <NotificationBell userId={user.id} teacherMode />
             <ThemeToggle />
             <div className="hidden text-right leading-tight sm:block">
               <div className="text-[11px] text-slate-400">আসসালামু আলাইকুম</div>

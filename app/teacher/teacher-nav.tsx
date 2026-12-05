@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 export const TEACHER_LINKS: { href: string; label: string; icon: "home" | "students" | "calendar" }[] = [
   { href: "/teacher", label: "হোম", icon: "home" },
   { href: "/teacher/students", label: "শিক্ষার্থী", icon: "students" },
+  { href: "/teacher/attendance", label: "হাজিরা", icon: "calendar" },
 ];
 
 function Icon({ name }: { name: "home" | "students" | "calendar" }) {
