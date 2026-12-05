@@ -27,13 +27,7 @@ function toBangla(input: string | number): string {
   return String(input).replace(/[0-9]/g, (d) => map[d]);
 }
 
-export default function NotificationBell({
-  userId,
-  teacherMode = false,
-}: {
-  userId: string;
-  teacherMode?: boolean;
-}) {
+export default function NotificationBell({ userId }: { userId: string }) {
   const supabase = createClient();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -82,9 +76,6 @@ export default function NotificationBell({
       const today = todayDateKey();
 
       const list: Notification[] = [];
-
-      // আর্থিক ও অ্যাডমিন সংক্রান্ত বার্তা শিক্ষকের জন্য নয়
-      if (!teacherMode) {
 
       const { data: students } = await supabase
         .from("students")
@@ -202,6 +193,24 @@ export default function NotificationBell({
         });
       }
 
+      // হাজিরা: "তোলা হয়নি" বার্তা তৈরি করে (অ্যাডমিন হলে) এবং নিজের নোটিফিকেশন আনে
+      await supabase.rpc("generate_attendance_alerts");
+      const since = new Date(Date.now() - 14 * 24 * 3600 * 1000).toISOString();
+      const { data: dbNotes } = await supabase
+        .from("app_notifications")
+        .select("id, kind, title, body, link, updated_at")
+        .gte("updated_at", since)
+        .order("updated_at", { ascending: false })
+        .limit(30);
+      const attendanceItems = (dbNotes || []).map((n) => ({
+        key: `dbn-${n.id}-${Math.floor(new Date(n.updated_at as string).getTime() / 1000)}`,
+        title: n.title as string,
+        description: (n.body as string | null) || "",
+        link: (n.link as string | null) || "/admin/attendance",
+        color: n.kind === "attendance_missing" ? "#b45309" : "#dc2626",
+      }));
+      list.unshift(...attendanceItems);
+
       const { data: discountStudents } = await supabase
         .from("students")
         .select("id")
@@ -217,25 +226,6 @@ export default function NotificationBell({
           color: "#7c3aed",
         });
       }
-
-      }
-
-      // হাজিরা যাচাই (নিজে নিজে চলে; একই বার্তা দুইবার তৈরি হয় না) + ব্যক্তিগত বার্তা
-      await supabase.rpc("run_attendance_checks");
-      const { data: inbox } = await supabase
-        .from("notifications")
-        .select("id, type, title, body, link")
-        .order("created_at", { ascending: false })
-        .limit(30);
-
-      const dbList: Notification[] = (inbox || []).map((n) => ({
-        key: `db-${n.id}`,
-        title: toBangla(n.title),
-        description: toBangla(n.body || ""),
-        link: n.link || (teacherMode ? "/teacher/attendance" : "/admin/attendance"),
-        color: n.type === "missing" ? "#b91c1c" : "#b45309",
-      }));
-      list.unshift(...dbList);
 
       setNotifications(list);
 
