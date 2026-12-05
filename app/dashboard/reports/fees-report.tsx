@@ -224,7 +224,6 @@ export default function FeesReport({
     const cleanup = () => document.body.classList.remove("printing-fees-report");
     window.addEventListener("afterprint", cleanup, { once: true });
     window.print();
-    window.setTimeout(cleanup, 2000);
   }
 
   function handleDownloadHtml() {
@@ -241,24 +240,54 @@ export default function FeesReport({
       clone.insertBefore(chartClone, clone.firstChild);
     }
     const styles = `
-      @page{size:A4 landscape;margin:10mm}
+      @page{size:A4 landscape;margin:7mm}
       *{box-sizing:border-box}
-      body{font-family:"Kalpurush","Inter","Noto Sans Bengali",Arial,sans-serif;color:#172033;margin:20px}
+      html,body{margin:0;padding:0;background:#fff;color:#172033;font-family:"Kalpurush","Inter","Noto Sans Bengali",Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      body{padding:0;font-size:11px;line-height:1.4}
       h1,h2,h3,p{margin-top:0}
-      table{width:100%;border-collapse:collapse;font-size:9px;page-break-inside:auto}
-      th,td{border:1px solid #9ca3af;padding:4px;text-align:left;vertical-align:middle}
-      thead{display:table-header-group}
-      tr{break-inside:avoid;page-break-inside:avoid}
-      th{background:#0f766e!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-      img{object-fit:cover}
-      .fees-report-charts{margin:0 0 16px}
-      .fees-report-charts .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-      .fees-report-charts .print-chart{height:190px!important}
+      .fees-report-charts{display:block!important;width:100%;margin:0 0 7mm!important}
+      .fees-report-charts>div:first-child{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px!important;margin-bottom:7px}
+      .fees-report-charts>div:first-child>div{padding:8px!important;border:1px solid #d8e0e8;border-radius:7px;background:#f8fafc}
+      .fees-report-charts .grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important}
+      .fees-report-charts .rounded-2xl{padding:8px!important;border:1px solid #d8e0e8;border-radius:7px;background:#fff;break-inside:avoid}
+      .fees-report-charts h3{font-size:12px;font-weight:700;margin:0 0 3px}
+      .fees-report-charts p{font-size:9px;margin:0 0 4px;color:#526174}
+      .fees-report-charts .print-chart{height:155px!important;min-height:155px!important}
+      .fees-report-charts .recharts-responsive-container{width:100%!important;height:100%!important}
       .fees-report-charts svg{max-width:100%;overflow:visible}
-      .fees-report-print{display:block!important}
-      .fees-report-month-cell{font-size:7px;line-height:1.35;text-align:center;white-space:nowrap}
-      .fees-report-total{font-weight:700;background:#f1f5f9}
-      @media print{body{margin:0}}
+      .fees-report-print{display:block!important;visibility:visible!important;width:100%;margin:0;padding:0}
+      .fees-report-header{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:2px solid #176b63;padding:0 0 6px;margin:0 0 7px}
+      .fees-report-header h1{font-size:19px;line-height:1.2;font-weight:700;color:#125e57;margin:0 0 3px}
+      .fees-report-header p{font-size:10px;margin:0;color:#526174}
+      .fees-report-meta{display:grid;grid-template-columns:repeat(2,max-content);gap:3px 14px;font-size:9px;text-align:left}
+      .fees-report-summary{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 9px;margin:0 0 7px;background:#eef5f4;border:1px solid #cbdedb;border-radius:5px;font-size:10px}
+      .fees-report-summary b{font-size:11px;color:#132d2a}
+      .fees-report-table-wrap{width:100%;margin:0}
+      .fees-report-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9px;line-height:1.3}
+      .fees-report-table th,.fees-report-table td{border:1px solid #aebbc5;padding:4px 3px;vertical-align:middle}
+      .fees-report-table th{background:#176b63;color:#fff;text-align:center;font-size:9px;font-weight:700}
+      .fees-report-table thead{display:table-header-group}
+      .fees-report-table tfoot{display:table-row-group}
+      .fees-report-table tbody tr:nth-child(even){background:#f6f9f8}
+      .fees-report-table tr{break-inside:avoid;page-break-inside:avoid}
+      .fees-report-table th:first-child,.fees-report-table td:first-child{width:7mm}
+      .fees-report-student{width:55mm}
+      .fees-report-student-inner{display:flex;align-items:center;gap:6px;min-width:0}
+      .fees-report-student img,.fees-report-avatar{width:29px;height:29px;border-radius:50%;object-fit:cover;flex:none}
+      .fees-report-avatar{display:flex;align-items:center;justify-content:center;background:#e4f0ef;color:#176b63;font-size:13px;font-weight:700}
+      .fees-report-student strong{display:block;font-size:10px;line-height:1.3;color:#142b29}
+      .fees-report-student small{display:block;font-size:8px;line-height:1.35;color:#526174;overflow-wrap:anywhere}
+      .fees-report-month-head,.fees-report-month-sub{min-width:10mm}
+      .fees-report-month-cell{font-size:8px;line-height:1.45;text-align:center;white-space:nowrap}
+      .fees-report-month-cell span{display:block}
+      .fees-report-paid{color:#08764f;font-weight:600}
+      .fees-report-due{color:#b42332;font-weight:600}
+      .fees-report-number{text-align:right;white-space:nowrap;font-size:9px;font-weight:600}
+      .fees-report-center{text-align:center}
+      .fees-report-table tfoot td{background:#eaf1f0;font-weight:700;color:#172b29}
+      .fees-report-signatures{display:flex;justify-content:space-around;gap:20px;margin:11mm 0 0;font-size:9px}
+      .fees-report-signatures span{min-width:38mm;text-align:center;border-top:1px solid #526174;padding-top:4px}
+      @media print{body{padding:0}.fees-report-charts{break-inside:auto}.fees-report-table{page-break-inside:auto}}
     `;
     const html = `<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>বেতন আদায় রিপোর্ট</title><link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+Bengali:wght@300;400;500;600;700&display=swap" rel="stylesheet"><link href="https://fonts.maateen.me/kalpurush/font.css" rel="stylesheet"><style>${styles}</style></head><body>${clone.innerHTML}</body></html>`;
     const blob = new Blob([html], { type: "text/html;charset=utf-8" });
@@ -269,7 +298,7 @@ export default function FeesReport({
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   return (
