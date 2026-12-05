@@ -138,3 +138,57 @@ export function percentBn(part: number, total: number): string {
   if (!total) return "—";
   return toBangla(Math.round((part / total) * 100)) + "%";
 }
+
+
+// ─────────────────────────────────────────────
+// শিক্ষক/অ্যাডমিনের হাজিরা পেজগুলোর জন্য সাহায্যকারী অংশ
+// (উপরের অংশ আগে থেকেই ছিল; নিচেরগুলো সেগুলোর ওপর ভিত্তি করে)
+// ─────────────────────────────────────────────
+
+export const STATUS_ORDER = STATUS_LIST;
+
+export const STATUS_META: Record<
+  AttendanceStatus,
+  { label: string; chip: string; active: string; dot: string }
+> = {
+  present: {
+    label: STATUS_LABEL.present,
+    chip: "text-emerald-700 dark:text-emerald-300",
+    active: "bg-emerald-600 text-white border-emerald-600",
+    dot: "bg-emerald-500",
+  },
+  absent: {
+    label: STATUS_LABEL.absent,
+    chip: "text-red-700 dark:text-red-300",
+    active: "bg-red-600 text-white border-red-600",
+    dot: "bg-red-500",
+  },
+  late: {
+    label: STATUS_LABEL.late,
+    chip: "text-amber-700 dark:text-amber-300",
+    active: "bg-amber-500 text-white border-amber-500",
+    dot: "bg-amber-400",
+  },
+  leave: {
+    label: STATUS_LABEL.leave,
+    chip: "text-sky-700 dark:text-sky-300",
+    active: "bg-sky-600 text-white border-sky-600",
+    dot: "bg-sky-500",
+  },
+};
+
+/** শিক্ষক কত দিন আগের হাজিরা পরিবর্তন করতে পারবেন (ডাটাবেসের নিয়মের সাথে মিল রাখতে হবে) */
+export const EDIT_WINDOW_DAYS = 7;
+
+export const todayInDhaka = dhakaToday;
+export const isValidDate = isValidDateKey;
+export const shiftDate = addDays;
+
+/** রোল সংখ্যা অনুযায়ী সাজানো (রোল না থাকলে শেষে, তারপর নাম) */
+export function sortByRoll<T extends { roll: string | null; name: string }>(list: T[]): T[] {
+  const num = (r: string | null) => {
+    const n = parseInt((r || "").replace(/\D/g, ""), 10);
+    return Number.isNaN(n) ? Number.MAX_SAFE_INTEGER : n;
+  };
+  return [...list].sort((a, b) => num(a.roll) - num(b.roll) || a.name.localeCompare(b.name, "bn"));
+}
