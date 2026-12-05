@@ -49,6 +49,21 @@ export default function TeacherStudentForm({
   const [error, setError] = useState("");
   const [numberPreview, setNumberPreview] = useState({ student_id: student?.student_id || "তৈরি হচ্ছে...", roll: student?.roll || "তৈরি হচ্ছে..." });
 
+  const [form, setForm] = useState({
+    student_id: student?.student_id || "",
+    name: student?.name || "",
+    class_name: student?.class_name || defaultClass,
+    section: student?.section || "",
+    roll: student?.roll || "",
+    gender: student?.gender || "",
+    guardian_name: student?.guardian_name || "",
+    guardian_phone: student?.guardian_phone || "",
+    address: student?.address || "",
+    admission_date: student?.admission_date || today(),
+    blood_group: student?.blood_group || "",
+    emergency_contact: student?.emergency_contact || "",
+  });
+
   useEffect(() => {
     if (student) return;
     let cancelled = false;
@@ -68,21 +83,6 @@ export default function TeacherStudentForm({
     loadNumbers();
     return () => { cancelled = true; };
   }, [student, form.class_name, form.admission_date]);
-
-  const [form, setForm] = useState({
-    student_id: student?.student_id || "",
-    name: student?.name || "",
-    class_name: student?.class_name || defaultClass,
-    section: student?.section || "",
-    roll: student?.roll || "",
-    gender: student?.gender || "",
-    guardian_name: student?.guardian_name || "",
-    guardian_phone: student?.guardian_phone || "",
-    address: student?.address || "",
-    admission_date: student?.admission_date || today(),
-    blood_group: student?.blood_group || "",
-    emergency_contact: student?.emergency_contact || "",
-  });
 
   function update<K extends keyof typeof form>(k: K, v: string) {
     setForm((p) => ({ ...p, [k]: v }));
