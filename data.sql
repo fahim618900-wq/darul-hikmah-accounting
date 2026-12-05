@@ -4,7 +4,7 @@ SET session_replication_role = replica;
 -- PostgreSQL database dump
 --
 
--- \restrict paqrZKq6BZrH4qVa0MiczbBcSrKWkXaPA7LJRKP3jzffzwLVqIdVG0EUQH6wtWR
+-- \restrict AACeIIUIa80JuiGnS5thkPAyibLyUysWx3lZxHb5EMDKJOi7941EKdKxjy46dJ2
 
 -- Dumped from database version 17.11
 -- Dumped by pg_dump version 17.12
@@ -43,6 +43,7 @@ COPY "auth"."custom_oauth_providers" ("id", "provider_type", "identifier", "name
 
 COPY "auth"."flow_state" ("id", "user_id", "auth_code", "code_challenge_method", "code_challenge", "provider_type", "provider_access_token", "provider_refresh_token", "created_at", "updated_at", "authentication_method", "auth_code_issued_at", "invite_token", "referrer", "oauth_client_state_id", "linking_target_id", "email_optional") FROM stdin;
 0ab83840-65a0-4c2c-8d5b-34c215d0648f	ec8e2ef4-d76f-40e7-b668-0d15f4f347a8	fcc2c016-bf52-419b-972d-8c5ce5df1128	s256	5afj7iySaGAXEwUE_RIA5SywsfeYsNMSw3cKFs8G-Hs	email			2026-10-12 17:03:15.333663+00	2026-10-12 17:03:38.558405+00	email/signup	2026-10-12 17:03:38.558322+00	\N	\N	\N	\N	f
+39bdcb08-ff1b-4bb9-9fdc-7bedae1bd2c2	185b24b2-123e-4985-a578-f257533b7d2c	ead11fe7-c16a-48d0-b191-afeca3739d07	s256	5YZTerFFawiDcBidppflzvCC1-fpc5JcRwZszzrJ768	email			2026-12-04 22:20:07.557313+00	2026-12-04 22:20:39.939801+00	email/signup	2026-12-04 22:20:39.939757+00	\N	\N	\N	\N	f
 \.
 
 
@@ -51,8 +52,9 @@ COPY "auth"."flow_state" ("id", "user_id", "auth_code", "code_challenge_method",
 --
 
 COPY "auth"."users" ("instance_id", "id", "aud", "role", "email", "encrypted_password", "email_confirmed_at", "invited_at", "confirmation_token", "confirmation_sent_at", "recovery_token", "recovery_sent_at", "email_change_token_new", "email_change", "email_change_sent_at", "last_sign_in_at", "raw_app_meta_data", "raw_user_meta_data", "is_super_admin", "created_at", "updated_at", "phone", "phone_confirmed_at", "phone_change", "phone_change_token", "phone_change_sent_at", "email_change_token_current", "email_change_confirm_status", "banned_until", "reauthentication_token", "reauthentication_sent_at", "is_sso_user", "deleted_at", "is_anonymous") FROM stdin;
+00000000-0000-0000-0000-000000000000	185b24b2-123e-4985-a578-f257533b7d2c	authenticated	authenticated	darulhikmahphulpur2025@gmail.com	$2a$10$ToVhOMO/WWEoFlinNcbfa.CIE5snkJ5Y48emlTgNd5d.hdFqncviO	2026-12-04 22:20:39.930029+00	\N		2026-12-04 22:20:07.571179+00		\N			\N	2026-12-05 02:47:39.909229+00	{"provider": "email", "providers": ["email"]}	{"sub": "185b24b2-123e-4985-a578-f257533b7d2c", "email": "darulhikmahphulpur2025@gmail.com", "full_name": "Abdullah Fahim", "email_verified": true, "phone_verified": false, "requested_role": "teacher"}	\N	2026-12-04 22:20:07.493966+00	2026-12-05 02:47:39.943031+00	\N	\N			\N		0	\N		\N	f	\N	f
 00000000-0000-0000-0000-000000000000	ec8e2ef4-d76f-40e7-b668-0d15f4f347a8	authenticated	authenticated	sadek5182@gmail.com	$2a$10$m3RdFe0QG8GpADAVHgzyT.yBhwEDHNqJzezxh6bFLuVbzOeUKhrVW	2026-10-12 17:03:38.552293+00	\N		2026-10-12 17:03:15.348299+00		2026-10-12 17:14:44.542098+00			\N	2026-10-12 17:15:08.950219+00	{"provider": "email", "providers": ["email"]}	{"sub": "ec8e2ef4-d76f-40e7-b668-0d15f4f347a8", "email": "sadek5182@gmail.com", "full_name": "Fahim", "email_verified": true, "phone_verified": false}	\N	2026-10-12 17:03:15.246017+00	2026-10-12 17:15:08.967747+00	\N	\N			\N		0	\N		\N	f	\N	f
-00000000-0000-0000-0000-000000000000	29a1258f-1247-4ed0-8087-5ecfdaa942aa	authenticated	authenticated	fahim618900@gmail.com	$2a$10$H1aX0Sa.lIXkozJP98.R1uur/R9K7dkDxMgfN689sHkmblklrV4Me	2026-10-12 17:17:13.30874+00	\N		\N		\N			\N	2026-10-14 16:48:28.126301+00	{"provider": "email", "providers": ["email"]}	{"email_verified": true}	\N	2026-10-12 17:17:13.296626+00	2026-12-03 23:03:49.303183+00	\N	\N			\N		0	\N		\N	f	\N	f
+00000000-0000-0000-0000-000000000000	29a1258f-1247-4ed0-8087-5ecfdaa942aa	authenticated	authenticated	fahim618900@gmail.com	$2a$10$H1aX0Sa.lIXkozJP98.R1uur/R9K7dkDxMgfN689sHkmblklrV4Me	2026-10-12 17:17:13.30874+00	\N		\N		\N			\N	2026-10-14 16:48:28.126301+00	{"provider": "email", "providers": ["email"]}	{"email_verified": true}	\N	2026-10-12 17:17:13.296626+00	2026-12-05 06:51:34.212635+00	\N	\N			\N		0	\N		\N	f	\N	f
 00000000-0000-0000-0000-000000000000	1740c62f-4d87-4331-863e-7fcfc69dde86	authenticated	authenticated	sadik618900@gmail.com	$2a$10$ClY.v2uQTREUQg0fJ5K/YOO3fIgCFjMicllHS98dGX0FkVL8oGrHu	2026-10-12 18:03:41.144829+00	\N		2026-10-12 18:03:17.520226+00		\N			\N	2026-10-13 11:56:13.87783+00	{"provider": "email", "providers": ["email"]}	{"sub": "1740c62f-4d87-4331-863e-7fcfc69dde86", "email": "sadik618900@gmail.com", "full_name": "Sadik ex", "email_verified": true, "phone_verified": false}	\N	2026-10-12 18:03:17.508113+00	2026-10-13 13:29:24.577668+00	\N	\N			\N		0	\N		\N	f	\N	f
 \.
 
@@ -65,6 +67,7 @@ COPY "auth"."identities" ("provider_id", "user_id", "identity_data", "provider",
 ec8e2ef4-d76f-40e7-b668-0d15f4f347a8	ec8e2ef4-d76f-40e7-b668-0d15f4f347a8	{"sub": "ec8e2ef4-d76f-40e7-b668-0d15f4f347a8", "email": "sadek5182@gmail.com", "full_name": "Fahim", "email_verified": true, "phone_verified": false}	email	2026-10-12 17:03:15.324844+00	2026-10-12 17:03:15.324894+00	2026-10-12 17:03:15.324894+00	15ce67fa-6c6f-4a00-969c-8be62f713872
 29a1258f-1247-4ed0-8087-5ecfdaa942aa	29a1258f-1247-4ed0-8087-5ecfdaa942aa	{"sub": "29a1258f-1247-4ed0-8087-5ecfdaa942aa", "email": "fahim618900@gmail.com", "email_verified": false, "phone_verified": false}	email	2026-10-12 17:17:13.304986+00	2026-10-12 17:17:13.30504+00	2026-10-12 17:17:13.30504+00	f54e51f7-29c2-4d5d-aca6-94ec60b85d9e
 1740c62f-4d87-4331-863e-7fcfc69dde86	1740c62f-4d87-4331-863e-7fcfc69dde86	{"sub": "1740c62f-4d87-4331-863e-7fcfc69dde86", "email": "sadik618900@gmail.com", "full_name": "Sadik ex", "email_verified": true, "phone_verified": false}	email	2026-10-12 18:03:17.515591+00	2026-10-12 18:03:17.51564+00	2026-10-12 18:03:17.51564+00	ed08f3a5-64f5-4501-aa17-6d681fd293d5
+185b24b2-123e-4985-a578-f257533b7d2c	185b24b2-123e-4985-a578-f257533b7d2c	{"sub": "185b24b2-123e-4985-a578-f257533b7d2c", "email": "darulhikmahphulpur2025@gmail.com", "full_name": "Abdullah Fahim", "email_verified": true, "phone_verified": false, "requested_role": "teacher"}	email	2026-12-04 22:20:07.551637+00	2026-12-04 22:20:07.551687+00	2026-12-04 22:20:07.551687+00	12496114-bf1d-4304-a16d-02f55e9fb309
 \.
 
 
@@ -90,14 +93,17 @@ COPY "auth"."oauth_clients" ("id", "client_secret_hash", "registration_type", "r
 
 COPY "auth"."sessions" ("id", "user_id", "created_at", "updated_at", "factor_id", "aal", "not_after", "refreshed_at", "user_agent", "ip", "tag", "oauth_client_id", "refresh_token_hmac_key", "refresh_token_counter", "scopes") FROM stdin;
 f32af805-15f2-4f7e-80b1-6d9ce92b6d99	ec8e2ef4-d76f-40e7-b668-0d15f4f347a8	2026-10-12 17:15:08.950973+00	2026-10-12 17:15:08.950973+00	\N	aal1	\N	\N	Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Mobile Safari/537.36	103.153.48.249	\N	\N	\N	\N	\N
+38434868-5073-4cfe-ad80-2fe83c3e23a9	29a1258f-1247-4ed0-8087-5ecfdaa942aa	2026-10-13 16:20:42.042366+00	2026-12-05 06:51:34.231489+00	\N	aal1	\N	2026-12-05 06:51:34.231377	Vercel Edge Functions	15.207.84.188	\N	\N	\N	\N	\N
 33b1cc3d-5ec9-41d4-a6ea-7323eb28a154	29a1258f-1247-4ed0-8087-5ecfdaa942aa	2026-10-13 11:42:25.806473+00	2026-10-17 09:11:02.039117+00	\N	aal1	\N	2026-10-17 09:11:02.039019	Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36	103.52.135.23	\N	\N	\N	\N	\N
-9bae22a8-4111-46b4-8a52-8493f1c90a30	29a1258f-1247-4ed0-8087-5ecfdaa942aa	2026-10-13 16:37:14.3629+00	2026-10-22 19:27:40.329196+00	\N	aal1	\N	2026-10-22 19:27:40.329096	Vercel Edge Functions	13.204.76.194	\N	\N	\N	\N	\N
 b66a313c-ea59-477c-a428-9ad69d77b07c	29a1258f-1247-4ed0-8087-5ecfdaa942aa	2026-10-13 13:29:51.606338+00	2026-10-13 15:50:18.594979+00	\N	aal1	\N	2026-10-13 15:50:18.594871	Vercel Edge Functions	15.207.101.246	\N	\N	\N	\N	\N
-38434868-5073-4cfe-ad80-2fe83c3e23a9	29a1258f-1247-4ed0-8087-5ecfdaa942aa	2026-10-13 16:20:42.042366+00	2026-12-03 20:15:29.533921+00	\N	aal1	\N	2026-12-03 20:15:29.533795	Vercel Edge Functions	13.127.19.120	\N	\N	\N	\N	\N
-677a7bd5-fbda-44d8-b5da-c4754b7da108	29a1258f-1247-4ed0-8087-5ecfdaa942aa	2026-10-14 11:04:06.040381+00	2026-12-03 22:46:41.325656+00	\N	aal1	\N	2026-12-03 22:46:41.325552	Vercel Edge Functions	13.232.171.35	\N	\N	\N	\N	\N
-bc13a170-25ce-4fa2-9403-f68d218a35b3	29a1258f-1247-4ed0-8087-5ecfdaa942aa	2026-10-14 16:48:28.131077+00	2026-12-03 23:03:49.312926+00	\N	aal1	\N	2026-12-03 23:03:49.312809	Vercel Edge Functions	43.205.233.192	\N	\N	\N	\N	\N
+9bae22a8-4111-46b4-8a52-8493f1c90a30	29a1258f-1247-4ed0-8087-5ecfdaa942aa	2026-10-13 16:37:14.3629+00	2026-12-04 06:38:15.975864+00	\N	aal1	\N	2026-12-04 06:38:15.975749	Vercel Edge Functions	13.203.68.254	\N	\N	\N	\N	\N
 5c7f6c16-aefc-48fa-a81a-a31c65b7e4e5	29a1258f-1247-4ed0-8087-5ecfdaa942aa	2026-10-14 01:25:49.013111+00	2026-10-14 01:25:49.013111+00	\N	aal1	\N	\N	Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Mobile Safari/537.36	103.60.204.104	\N	\N	\N	\N	\N
+bc13a170-25ce-4fa2-9403-f68d218a35b3	29a1258f-1247-4ed0-8087-5ecfdaa942aa	2026-10-14 16:48:28.131077+00	2026-12-04 22:20:41.240106+00	\N	aal1	\N	2026-12-04 22:20:41.240017	Vercel Edge Functions	13.233.46.55	\N	\N	\N	\N	\N
+1e4828f2-fd70-4e04-8b47-5d95da4d27a3	185b24b2-123e-4985-a578-f257533b7d2c	2026-12-04 22:21:52.667067+00	2026-12-04 22:21:52.667067+00	\N	aal1	\N	\N	Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36	37.111.215.215	\N	\N	\N	\N	\N
+cb5f3d94-c9d6-4d77-a7e9-6c21258a740a	185b24b2-123e-4985-a578-f257533b7d2c	2026-12-04 23:31:17.059379+00	2026-12-04 23:31:17.059379+00	\N	aal1	\N	\N	Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36	37.111.215.215	\N	\N	\N	\N	\N
+677a7bd5-fbda-44d8-b5da-c4754b7da108	29a1258f-1247-4ed0-8087-5ecfdaa942aa	2026-10-14 11:04:06.040381+00	2026-12-05 00:30:02.726211+00	\N	aal1	\N	2026-12-05 00:30:02.726108	Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36	37.111.215.215	\N	\N	\N	\N	\N
 82d03a38-a345-493b-bb18-2055c59fb8a0	29a1258f-1247-4ed0-8087-5ecfdaa942aa	2026-10-14 11:03:10.421201+00	2026-10-14 11:03:10.421201+00	\N	aal1	\N	\N	Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Mobile Safari/537.36	103.60.204.104	\N	\N	\N	\N	\N
+df347a8f-6d47-4e1f-89d2-9a6905e25640	185b24b2-123e-4985-a578-f257533b7d2c	2026-12-05 02:47:39.909967+00	2026-12-05 02:47:39.909967+00	\N	aal1	\N	\N	Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36	103.60.205.50	\N	\N	\N	\N	\N
 \.
 
 
@@ -115,6 +121,9 @@ b66a313c-ea59-477c-a428-9ad69d77b07c	2026-10-13 13:29:51.63141+00	2026-10-13 13:
 82d03a38-a345-493b-bb18-2055c59fb8a0	2026-10-14 11:03:10.508345+00	2026-10-14 11:03:10.508345+00	password	2f002c19-d90a-45bd-8186-b17db64466be
 677a7bd5-fbda-44d8-b5da-c4754b7da108	2026-10-14 11:04:06.047447+00	2026-10-14 11:04:06.047447+00	password	2a021964-0d35-43a7-8266-71221405498a
 bc13a170-25ce-4fa2-9403-f68d218a35b3	2026-10-14 16:48:28.170078+00	2026-10-14 16:48:28.170078+00	password	dc1661eb-440a-4b25-9772-78160f04e727
+1e4828f2-fd70-4e04-8b47-5d95da4d27a3	2026-12-04 22:21:52.710039+00	2026-12-04 22:21:52.710039+00	password	0454aa59-ad27-4b42-89b1-a11a5d2907a0
+cb5f3d94-c9d6-4d77-a7e9-6c21258a740a	2026-12-04 23:31:17.11222+00	2026-12-04 23:31:17.11222+00	password	655e2138-f080-452a-903c-e605b8982f82
+df347a8f-6d47-4e1f-89d2-9a6905e25640	2026-12-05 02:47:39.953913+00	2026-12-05 02:47:39.953913+00	password	5f7b4ab8-9f3c-4b92-8aad-83061a8c69fb
 \.
 
 
@@ -229,16 +238,34 @@ COPY "auth"."refresh_tokens" ("instance_id", "id", "token", "user_id", "revoked"
 00000000-0000-0000-0000-000000000000	78	yzfufosg4lu6	29a1258f-1247-4ed0-8087-5ecfdaa942aa	t	2026-10-19 16:48:22.142749+00	2026-10-20 02:55:07.666852+00	eilhfawfxtvf	677a7bd5-fbda-44d8-b5da-c4754b7da108
 00000000-0000-0000-0000-000000000000	74	wa2o2pxc4czr	29a1258f-1247-4ed0-8087-5ecfdaa942aa	t	2026-10-17 04:29:11.840107+00	2026-10-21 15:56:15.642972+00	dup4qn2xgjmj	38434868-5073-4cfe-ad80-2fe83c3e23a9
 00000000-0000-0000-0000-000000000000	42	gnfb5fmes67x	29a1258f-1247-4ed0-8087-5ecfdaa942aa	t	2026-10-13 16:37:14.380809+00	2026-10-22 19:27:27.319644+00	\N	9bae22a8-4111-46b4-8a52-8493f1c90a30
-00000000-0000-0000-0000-000000000000	81	ewvlivrd3ews	29a1258f-1247-4ed0-8087-5ecfdaa942aa	f	2026-10-22 19:27:27.340844+00	2026-10-22 19:27:27.340844+00	gnfb5fmes67x	9bae22a8-4111-46b4-8a52-8493f1c90a30
 00000000-0000-0000-0000-000000000000	79	fmuy4ljlp2p7	29a1258f-1247-4ed0-8087-5ecfdaa942aa	t	2026-10-20 02:55:07.689376+00	2026-11-14 05:28:48.867796+00	yzfufosg4lu6	677a7bd5-fbda-44d8-b5da-c4754b7da108
 00000000-0000-0000-0000-000000000000	62	5wnf5rdqnr6d	29a1258f-1247-4ed0-8087-5ecfdaa942aa	t	2026-10-15 04:06:55.339608+00	2026-11-14 05:34:44.607376+00	buw6qyl2unhf	bc13a170-25ce-4fa2-9403-f68d218a35b3
 00000000-0000-0000-0000-000000000000	80	rplu4hg2o5wx	29a1258f-1247-4ed0-8087-5ecfdaa942aa	t	2026-10-21 15:56:15.666336+00	2026-12-03 20:15:29.478613+00	wa2o2pxc4czr	38434868-5073-4cfe-ad80-2fe83c3e23a9
-00000000-0000-0000-0000-000000000000	84	t2355bkxdjri	29a1258f-1247-4ed0-8087-5ecfdaa942aa	f	2026-12-03 20:15:29.499373+00	2026-12-03 20:15:29.499373+00	rplu4hg2o5wx	38434868-5073-4cfe-ad80-2fe83c3e23a9
 00000000-0000-0000-0000-000000000000	82	7tursqkdqt3z	29a1258f-1247-4ed0-8087-5ecfdaa942aa	t	2026-11-14 05:28:48.89307+00	2026-12-03 21:00:25.460766+00	fmuy4ljlp2p7	677a7bd5-fbda-44d8-b5da-c4754b7da108
 00000000-0000-0000-0000-000000000000	85	w2peqhujoule	29a1258f-1247-4ed0-8087-5ecfdaa942aa	t	2026-12-03 21:00:25.474687+00	2026-12-03 22:46:41.273905+00	7tursqkdqt3z	677a7bd5-fbda-44d8-b5da-c4754b7da108
 00000000-0000-0000-0000-000000000000	83	nvdxqajwlodm	29a1258f-1247-4ed0-8087-5ecfdaa942aa	t	2026-11-14 05:34:44.61416+00	2026-12-03 23:03:49.27272+00	5wnf5rdqnr6d	bc13a170-25ce-4fa2-9403-f68d218a35b3
-00000000-0000-0000-0000-000000000000	86	hddp2jlayh5k	29a1258f-1247-4ed0-8087-5ecfdaa942aa	f	2026-12-03 22:46:41.292436+00	2026-12-03 22:46:41.292436+00	w2peqhujoule	677a7bd5-fbda-44d8-b5da-c4754b7da108
-00000000-0000-0000-0000-000000000000	87	iq57wkdzilqz	29a1258f-1247-4ed0-8087-5ecfdaa942aa	f	2026-12-03 23:03:49.288248+00	2026-12-03 23:03:49.288248+00	nvdxqajwlodm	bc13a170-25ce-4fa2-9403-f68d218a35b3
+00000000-0000-0000-0000-000000000000	84	t2355bkxdjri	29a1258f-1247-4ed0-8087-5ecfdaa942aa	t	2026-12-03 20:15:29.499373+00	2026-12-04 06:34:39.573873+00	rplu4hg2o5wx	38434868-5073-4cfe-ad80-2fe83c3e23a9
+00000000-0000-0000-0000-000000000000	81	ewvlivrd3ews	29a1258f-1247-4ed0-8087-5ecfdaa942aa	t	2026-10-22 19:27:27.340844+00	2026-12-04 06:38:15.951572+00	gnfb5fmes67x	9bae22a8-4111-46b4-8a52-8493f1c90a30
+00000000-0000-0000-0000-000000000000	87	iq57wkdzilqz	29a1258f-1247-4ed0-8087-5ecfdaa942aa	t	2026-12-03 23:03:49.288248+00	2026-12-04 06:19:12.768191+00	nvdxqajwlodm	bc13a170-25ce-4fa2-9403-f68d218a35b3
+00000000-0000-0000-0000-000000000000	90	ut7qwzi56rub	29a1258f-1247-4ed0-8087-5ecfdaa942aa	f	2026-12-04 06:38:15.957902+00	2026-12-04 06:38:15.957902+00	ewvlivrd3ews	9bae22a8-4111-46b4-8a52-8493f1c90a30
+00000000-0000-0000-0000-000000000000	86	hddp2jlayh5k	29a1258f-1247-4ed0-8087-5ecfdaa942aa	t	2026-12-03 22:46:41.292436+00	2026-12-04 08:09:57.466785+00	w2peqhujoule	677a7bd5-fbda-44d8-b5da-c4754b7da108
+00000000-0000-0000-0000-000000000000	91	zppka4zebinp	29a1258f-1247-4ed0-8087-5ecfdaa942aa	t	2026-12-04 08:09:57.487486+00	2026-12-04 09:08:42.703959+00	hddp2jlayh5k	677a7bd5-fbda-44d8-b5da-c4754b7da108
+00000000-0000-0000-0000-000000000000	88	xu6j3exu73fa	29a1258f-1247-4ed0-8087-5ecfdaa942aa	t	2026-12-04 06:19:12.787767+00	2026-12-04 09:09:21.649629+00	iq57wkdzilqz	bc13a170-25ce-4fa2-9403-f68d218a35b3
+00000000-0000-0000-0000-000000000000	89	pxkdigm3244o	29a1258f-1247-4ed0-8087-5ecfdaa942aa	t	2026-12-04 06:34:39.588788+00	2026-12-04 10:08:02.396745+00	t2355bkxdjri	38434868-5073-4cfe-ad80-2fe83c3e23a9
+00000000-0000-0000-0000-000000000000	92	4hs6ieycqudy	29a1258f-1247-4ed0-8087-5ecfdaa942aa	t	2026-12-04 09:08:42.725796+00	2026-12-04 10:37:07.731374+00	zppka4zebinp	677a7bd5-fbda-44d8-b5da-c4754b7da108
+00000000-0000-0000-0000-000000000000	95	kcldck74gozu	29a1258f-1247-4ed0-8087-5ecfdaa942aa	t	2026-12-04 10:37:07.748602+00	2026-12-04 22:11:52.084856+00	4hs6ieycqudy	677a7bd5-fbda-44d8-b5da-c4754b7da108
+00000000-0000-0000-0000-000000000000	93	hc2u2loafh3b	29a1258f-1247-4ed0-8087-5ecfdaa942aa	t	2026-12-04 09:09:21.659095+00	2026-12-04 22:20:41.233775+00	xu6j3exu73fa	bc13a170-25ce-4fa2-9403-f68d218a35b3
+00000000-0000-0000-0000-000000000000	97	ry24r6rpxln5	29a1258f-1247-4ed0-8087-5ecfdaa942aa	f	2026-12-04 22:20:41.235479+00	2026-12-04 22:20:41.235479+00	hc2u2loafh3b	bc13a170-25ce-4fa2-9403-f68d218a35b3
+00000000-0000-0000-0000-000000000000	98	r2yznl7mplsd	185b24b2-123e-4985-a578-f257533b7d2c	f	2026-12-04 22:21:52.698938+00	2026-12-04 22:21:52.698938+00	\N	1e4828f2-fd70-4e04-8b47-5d95da4d27a3
+00000000-0000-0000-0000-000000000000	96	hjfbse25gcdp	29a1258f-1247-4ed0-8087-5ecfdaa942aa	t	2026-12-04 22:11:52.093031+00	2026-12-04 23:30:19.903511+00	kcldck74gozu	677a7bd5-fbda-44d8-b5da-c4754b7da108
+00000000-0000-0000-0000-000000000000	100	dlrq7j2vd7fz	185b24b2-123e-4985-a578-f257533b7d2c	f	2026-12-04 23:31:17.099809+00	2026-12-04 23:31:17.099809+00	\N	cb5f3d94-c9d6-4d77-a7e9-6c21258a740a
+00000000-0000-0000-0000-000000000000	99	l6muopwb53it	29a1258f-1247-4ed0-8087-5ecfdaa942aa	t	2026-12-04 23:30:19.930902+00	2026-12-05 00:30:02.673122+00	hjfbse25gcdp	677a7bd5-fbda-44d8-b5da-c4754b7da108
+00000000-0000-0000-0000-000000000000	101	hgdd5s44ggdy	29a1258f-1247-4ed0-8087-5ecfdaa942aa	f	2026-12-05 00:30:02.693191+00	2026-12-05 00:30:02.693191+00	l6muopwb53it	677a7bd5-fbda-44d8-b5da-c4754b7da108
+00000000-0000-0000-0000-000000000000	94	mfi6ifubrqmq	29a1258f-1247-4ed0-8087-5ecfdaa942aa	t	2026-12-04 10:08:02.416459+00	2026-12-05 00:55:32.705477+00	pxkdigm3244o	38434868-5073-4cfe-ad80-2fe83c3e23a9
+00000000-0000-0000-0000-000000000000	102	kvgkpana6ncg	29a1258f-1247-4ed0-8087-5ecfdaa942aa	t	2026-12-05 00:55:32.709011+00	2026-12-05 02:40:13.121403+00	mfi6ifubrqmq	38434868-5073-4cfe-ad80-2fe83c3e23a9
+00000000-0000-0000-0000-000000000000	104	olp3i3wvo47p	185b24b2-123e-4985-a578-f257533b7d2c	f	2026-12-05 02:47:39.93895+00	2026-12-05 02:47:39.93895+00	\N	df347a8f-6d47-4e1f-89d2-9a6905e25640
+00000000-0000-0000-0000-000000000000	103	lxu3tnlcdpzz	29a1258f-1247-4ed0-8087-5ecfdaa942aa	t	2026-12-05 02:40:13.141984+00	2026-12-05 06:51:34.183616+00	kvgkpana6ncg	38434868-5073-4cfe-ad80-2fe83c3e23a9
+00000000-0000-0000-0000-000000000000	105	tpthgmld7t5e	29a1258f-1247-4ed0-8087-5ecfdaa942aa	f	2026-12-05 06:51:34.203929+00	2026-12-05 06:51:34.203929+00	lxu3tnlcdpzz	38434868-5073-4cfe-ad80-2fe83c3e23a9
 \.
 
 
@@ -313,6 +340,54 @@ COPY "auth"."webauthn_credentials" ("id", "user_id", "credential_id", "public_ke
 COPY "public"."app_settings" ("key", "value", "updated_at") FROM stdin;
 signup_enabled	true	2026-10-15 11:53:57.81+00
 student_portal_enabled	true	2026-10-15 11:53:58.177+00
+attendance_deadline	10:00	2026-12-05 01:50:46.392794+00
+attendance_weekly_holidays	5	2026-12-05 01:50:46.392794+00
+attendance_edit_days	3	2026-12-05 01:50:46.392794+00
+\.
+
+
+--
+-- Data for Name: attendance_holidays; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY "public"."attendance_holidays" ("holiday_date", "reason", "created_at") FROM stdin;
+\.
+
+
+--
+-- Data for Name: profiles; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY "public"."profiles" ("id", "full_name", "role", "created_at", "is_held", "held_at", "held_reason", "email", "requested_role", "approved_at", "approved_by") FROM stdin;
+29a1258f-1247-4ed0-8087-5ecfdaa942aa	fahim618900@gmail.com	admin	2026-10-12 17:17:13.295432+00	f	\N	\N	fahim618900@gmail.com	\N	\N	\N
+185b24b2-123e-4985-a578-f257533b7d2c	Abdullah Fahim	teacher	2026-12-04 22:20:07.492732+00	f	\N	\N	darulhikmahphulpur2025@gmail.com	teacher	2026-12-04 22:21:28.696096+00	\N
+\.
+
+
+--
+-- Data for Name: students; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY "public"."students" ("id", "name", "class_name", "section", "guardian_name", "guardian_phone", "monthly_fee", "status", "created_at", "student_id", "roll", "address", "admission_date", "discount", "discount_reason", "is_deleted", "deleted_at", "photo_url", "gender", "blood_group", "emergency_contact") FROM stdin;
+1	Fk	ষষ্ঠ	A	Sadek	01728517544	500.00	active	2026-12-04 23:32:30.942548+00	20260329	0	Phulpur	2026-12-05	0.00		f	\N	\N	male	B-	\N
+\.
+
+
+--
+-- Data for Name: attendance_records; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY "public"."attendance_records" ("id", "student_id", "class_name", "attendance_date", "status", "note", "marked_by", "created_at", "updated_at") FROM stdin;
+1	1	ষষ্ঠ	2026-12-05	absent	\N	185b24b2-123e-4985-a578-f257533b7d2c	2026-12-05 02:49:20.340038+00	2026-12-05 02:50:08.477485+00
+\.
+
+
+--
+-- Data for Name: attendance_sessions; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY "public"."attendance_sessions" ("id", "class_name", "attendance_date", "taken_by", "taken_at", "total_count", "present_count", "absent_count", "late_count", "leave_count") FROM stdin;
+1	ষষ্ঠ	2026-12-05	185b24b2-123e-4985-a578-f257533b7d2c	2026-12-05 02:50:08.477485+00	1	0	1	0	0
 \.
 
 
@@ -399,6 +474,18 @@ COPY "public"."audit_logs" ("id", "user_id", "user_email", "user_role", "action"
 76	29a1258f-1247-4ed0-8087-5ecfdaa942aa	fahim618900@gmail.com	admin	insert	fee_payments	16	\N	{"id": 16, "note": "", "year": 2026, "month": 11, "amount": 500.00, "created_at": "2026-12-03T20:20:43.448989+00:00", "created_by": null, "deleted_at": null, "is_deleted": false, "receipt_no": "R-202611-243211", "student_id": 13, "extra_fields": {}, "payment_date": "2026-12-03", "monthly_fee_id": null, "payment_method": "cash"}	নতুন রেকর্ড যোগ করা হয়েছে	2026-12-03 20:20:43.448989+00
 77	29a1258f-1247-4ed0-8087-5ecfdaa942aa	fahim618900@gmail.com	admin	insert	fee_payments	17	\N	{"id": 17, "note": "", "year": 2026, "month": 12, "amount": 500.00, "created_at": "2026-12-03T20:21:29.772714+00:00", "created_by": null, "deleted_at": null, "is_deleted": false, "receipt_no": "R-202612-289164", "student_id": 13, "extra_fields": {}, "payment_date": "2026-12-03", "monthly_fee_id": null, "payment_method": "cash"}	নতুন রেকর্ড যোগ করা হয়েছে	2026-12-03 20:21:29.772714+00
 78	29a1258f-1247-4ed0-8087-5ecfdaa942aa	fahim618900@gmail.com	admin	insert	fee_payments	19	\N	{"id": 19, "note": "", "year": 2026, "month": 10, "amount": 500.00, "created_at": "2026-12-03T23:06:29.455032+00:00", "created_by": null, "deleted_at": null, "is_deleted": false, "receipt_no": "R-202610-189181", "student_id": 13, "extra_fields": {}, "payment_date": "2026-12-03", "monthly_fee_id": null, "payment_method": "cash"}	নতুন রেকর্ড যোগ করা হয়েছে	2026-12-03 23:06:29.455032+00
+79	\N	system	anon	update	profiles	29a1258f-1247-4ed0-8087-5ecfdaa942aa	{"id": "29a1258f-1247-4ed0-8087-5ecfdaa942aa", "role": "admin", "email": null, "held_at": null, "is_held": false, "full_name": "fahim618900@gmail.com", "created_at": "2026-10-12T17:17:13.295432+00:00", "approved_at": null, "approved_by": null, "held_reason": null, "requested_role": null}	{"id": "29a1258f-1247-4ed0-8087-5ecfdaa942aa", "role": "admin", "email": "fahim618900@gmail.com", "held_at": null, "is_held": false, "full_name": "fahim618900@gmail.com", "created_at": "2026-10-12T17:17:13.295432+00:00", "approved_at": null, "approved_by": null, "held_reason": null, "requested_role": null}	রেকর্ড পরিবর্তন করা হয়েছে	2026-12-04 10:22:06.623746+00
+80	29a1258f-1247-4ed0-8087-5ecfdaa942aa	fahim618900@gmail.com	admin	insert	students	14	\N	{"id": 14, "name": "Ab fahim", "roll": "03", "gender": "male", "status": "active", "address": "Phulpur ", "section": "A", "discount": 0.00, "photo_url": "https://tbnupbhqgiospgrfecgu.supabase.co/storage/v1/object/public/student-photos/1796381430588-5rd137.jpg", "class_name": "ষষ্ঠ", "created_at": "2026-12-04T10:51:20.989532+00:00", "deleted_at": null, "is_deleted": false, "student_id": "20260329", "blood_group": "AB-", "monthly_fee": 100.00, "guardian_name": "Sadek", "admission_date": "2026-12-04", "guardian_phone": "01728517549", "discount_reason": "", "emergency_contact": null}	নতুন রেকর্ড যোগ করা হয়েছে	2026-12-04 10:51:20.989532+00
+81	29a1258f-1247-4ed0-8087-5ecfdaa942aa	fahim618900@gmail.com	admin	insert	fee_payments	20	\N	{"id": 20, "note": "", "year": 2026, "month": 12, "amount": 100.00, "created_at": "2026-12-04T10:52:09.787333+00:00", "created_by": null, "deleted_at": null, "is_deleted": false, "receipt_no": "R-202612-529331", "student_id": 14, "extra_fields": {}, "payment_date": "2026-12-04", "monthly_fee_id": null, "payment_method": "cash"}	নতুন রেকর্ড যোগ করা হয়েছে	2026-12-04 10:52:09.787333+00
+82	\N	system	anon	insert	profiles	185b24b2-123e-4985-a578-f257533b7d2c	\N	{"id": "185b24b2-123e-4985-a578-f257533b7d2c", "role": "pending", "email": "darulhikmahphulpur2025@gmail.com", "held_at": null, "is_held": false, "full_name": "Abdullah Fahim", "created_at": "2026-12-04T22:20:07.492732+00:00", "approved_at": null, "approved_by": null, "held_reason": null, "requested_role": "teacher"}	নতুন রেকর্ড যোগ করা হয়েছে	2026-12-04 22:20:07.492732+00
+83	29a1258f-1247-4ed0-8087-5ecfdaa942aa	fahim618900@gmail.com	admin	update	profiles	185b24b2-123e-4985-a578-f257533b7d2c	{"id": "185b24b2-123e-4985-a578-f257533b7d2c", "role": "pending", "email": "darulhikmahphulpur2025@gmail.com", "held_at": null, "is_held": false, "full_name": "Abdullah Fahim", "created_at": "2026-12-04T22:20:07.492732+00:00", "approved_at": null, "approved_by": null, "held_reason": null, "requested_role": "teacher"}	{"id": "185b24b2-123e-4985-a578-f257533b7d2c", "role": "teacher", "email": "darulhikmahphulpur2025@gmail.com", "held_at": null, "is_held": false, "full_name": "Abdullah Fahim", "created_at": "2026-12-04T22:20:07.492732+00:00", "approved_at": "2026-12-04T22:21:28.696096+00:00", "approved_by": null, "held_reason": null, "requested_role": "teacher"}	রেকর্ড পরিবর্তন করা হয়েছে	2026-12-04 22:21:28.696096+00
+84	29a1258f-1247-4ed0-8087-5ecfdaa942aa	fahim618900@gmail.com	admin	delete	ALL		\N	\N	অ্যাডমিন সব ডেটা মুছে ফেলেছেন: event_payments, event_student_fees, madrasah_events, fee_payments, monthly_fees, incomes, expenses, students, closed_months	2026-12-04 22:33:55.340442+00
+85	185b24b2-123e-4985-a578-f257533b7d2c	darulhikmahphulpur2025@gmail.com	teacher	insert	students	1	\N	{"id": 1, "name": "Fk", "roll": "0", "gender": "male", "status": "active", "address": "Phulpur", "section": "A", "discount": 0.00, "photo_url": null, "class_name": "ষষ্ঠ", "created_at": "2026-12-04T23:32:30.942548+00:00", "deleted_at": null, "is_deleted": false, "student_id": "20260329", "blood_group": "B-", "monthly_fee": 0.00, "guardian_name": "Sadek", "admission_date": "2026-12-05", "guardian_phone": "01728517544", "discount_reason": null, "emergency_contact": null}	নতুন রেকর্ড যোগ করা হয়েছে	2026-12-04 23:32:30.942548+00
+86	29a1258f-1247-4ed0-8087-5ecfdaa942aa	fahim618900@gmail.com	admin	update	students	1	{"id": 1, "name": "Fk", "roll": "0", "gender": "male", "status": "active", "address": "Phulpur", "section": "A", "discount": 0.00, "photo_url": null, "class_name": "ষষ্ঠ", "created_at": "2026-12-04T23:32:30.942548+00:00", "deleted_at": null, "is_deleted": false, "student_id": "20260329", "blood_group": "B-", "monthly_fee": 0.00, "guardian_name": "Sadek", "admission_date": "2026-12-05", "guardian_phone": "01728517544", "discount_reason": null, "emergency_contact": null}	{"id": 1, "name": "Fk", "roll": "0", "gender": "male", "status": "active", "address": "Phulpur", "section": "A", "discount": 0.00, "photo_url": null, "class_name": "ষষ্ঠ", "created_at": "2026-12-04T23:32:30.942548+00:00", "deleted_at": null, "is_deleted": false, "student_id": "20260329", "blood_group": "B-", "monthly_fee": 500.00, "guardian_name": "Sadek", "admission_date": "2026-12-05", "guardian_phone": "01728517544", "discount_reason": "", "emergency_contact": null}	রেকর্ড পরিবর্তন করা হয়েছে	2026-12-04 23:33:45.920944+00
+87	29a1258f-1247-4ed0-8087-5ecfdaa942aa	fahim618900@gmail.com	admin	insert	fee_payments	1	\N	{"id": 1, "note": "", "year": 2026, "month": 12, "amount": 500.00, "created_at": "2026-12-05T01:07:01.23629+00:00", "created_by": null, "deleted_at": null, "is_deleted": false, "receipt_no": "R-202612-820948", "student_id": 1, "extra_fields": {}, "payment_date": "2026-12-05", "monthly_fee_id": null, "payment_method": "cash"}	নতুন রেকর্ড যোগ করা হয়েছে	2026-12-05 01:07:01.23629+00
+88	\N	system	anon	insert	app_settings	attendance_deadline	\N	{"key": "attendance_deadline", "value": "10:00", "updated_at": "2026-12-05T01:50:46.392794+00:00"}	নতুন রেকর্ড যোগ করা হয়েছে	2026-12-05 01:50:46.392794+00
+89	\N	system	anon	insert	app_settings	attendance_weekly_holidays	\N	{"key": "attendance_weekly_holidays", "value": "5", "updated_at": "2026-12-05T01:50:46.392794+00:00"}	নতুন রেকর্ড যোগ করা হয়েছে	2026-12-05 01:50:46.392794+00
+90	\N	system	anon	insert	app_settings	attendance_edit_days	\N	{"key": "attendance_edit_days", "value": "3", "updated_at": "2026-12-05T01:50:46.392794+00:00"}	নতুন রেকর্ড যোগ করা হয়েছে	2026-12-05 01:50:46.392794+00
 \.
 
 
@@ -407,8 +494,6 @@ COPY "public"."audit_logs" ("id", "user_id", "user_email", "user_role", "action"
 --
 
 COPY "public"."closed_months" ("id", "month", "year", "closed_by", "closed_by_name", "closed_at", "note") FROM stdin;
-1	9	2026	29a1258f-1247-4ed0-8087-5ecfdaa942aa	fahim618900@gmail.com	2026-10-14 02:26:31.754916+00	\N
-2	11	2026	29a1258f-1247-4ed0-8087-5ecfdaa942aa	fahim618900@gmail.com	2026-12-03 20:26:24.315554+00	\N
 \.
 
 
@@ -417,15 +502,6 @@ COPY "public"."closed_months" ("id", "month", "year", "closed_by", "closed_by_na
 --
 
 COPY "public"."madrasah_events" ("id", "name", "description", "start_date", "end_date", "default_fee", "fee_mode", "class_fees", "applies_to", "applies_to_value", "is_closed", "created_by", "created_at", "updated_at") FROM stdin;
-\.
-
-
---
--- Data for Name: students; Type: TABLE DATA; Schema: public; Owner: postgres
---
-
-COPY "public"."students" ("id", "name", "class_name", "section", "guardian_name", "guardian_phone", "monthly_fee", "status", "created_at", "student_id", "roll", "address", "admission_date", "discount", "discount_reason", "is_deleted", "deleted_at", "photo_url", "gender", "blood_group", "emergency_contact") FROM stdin;
-13	Fahim	নবম	ক	sadekul Islam 	01728517544	500.00	active	2026-11-14 05:31:31.090539+00	২০২৬০৩২৯	০১	Phulpur,  Mymensingh. 	2026-11-14	0.00		f	\N	https://tbnupbhqgiospgrfecgu.supabase.co/storage/v1/object/public/student-photos/1794634225799-lk6umf.jpg	male	O+	01728517544
 \.
 
 
@@ -512,7 +588,7 @@ COPY "public"."expenses" ("id", "category_id", "amount", "entry_date", "payment_
 --
 
 COPY "public"."monthly_fees" ("id", "student_id", "month", "year", "payable_amount", "is_deleted", "created_at", "deleted_at") FROM stdin;
-11	13	11	2026	500.00	f	2026-11-14 05:31:31.090539+00	\N
+1	1	12	2026	0.00	f	2026-12-04 23:32:30.942548+00	\N
 \.
 
 
@@ -521,9 +597,7 @@ COPY "public"."monthly_fees" ("id", "student_id", "month", "year", "payable_amou
 --
 
 COPY "public"."fee_payments" ("id", "student_id", "month", "year", "amount", "payment_method", "receipt_no", "payment_date", "note", "is_deleted", "created_by", "created_at", "monthly_fee_id", "deleted_at", "extra_fields") FROM stdin;
-16	13	11	2026	500.00	cash	R-202611-243211	2026-12-03		f	\N	2026-12-03 20:20:43.448989+00	\N	\N	{}
-17	13	12	2026	500.00	cash	R-202612-289164	2026-12-03		f	\N	2026-12-03 20:21:29.772714+00	\N	\N	{}
-19	13	10	2026	500.00	cash	R-202610-189181	2026-12-03		f	\N	2026-12-03 23:06:29.455032+00	\N	\N	{}
+1	1	12	2026	500.00	cash	R-202612-820948	2026-12-05		f	\N	2026-12-05 01:07:01.23629+00	\N	\N	{}
 \.
 
 
@@ -608,6 +682,8 @@ COPY "public"."keep_alive" ("id", "pinged_at") FROM stdin;
 49	2026-12-01 13:28:48+00
 50	2026-12-02 19:31:54+00
 51	2026-12-03 23:07:14+00
+52	2026-12-04 12:21:04+00
+53	2026-12-05 05:31:25+00
 \.
 
 
@@ -623,6 +699,20 @@ COPY "public"."notification_reads" ("id", "user_id", "notification_key", "read_a
 14	29a1258f-1247-4ed0-8087-5ecfdaa942aa	today-2026-10-15	2026-10-15 02:06:26.739547+00
 16	29a1258f-1247-4ed0-8087-5ecfdaa942aa	due-2026-12	2026-12-03 20:16:02.496218+00
 18	29a1258f-1247-4ed0-8087-5ecfdaa942aa	today-2026-12-03	2026-12-03 23:10:49.919106+00
+21	29a1258f-1247-4ed0-8087-5ecfdaa942aa	new-2026-12	2026-12-04 10:51:35.412798+00
+25	185b24b2-123e-4985-a578-f257533b7d2c	db-2	2026-12-05 02:49:57.706926+00
+26	185b24b2-123e-4985-a578-f257533b7d2c	db-4	2026-12-05 02:51:33.777957+00
+27	29a1258f-1247-4ed0-8087-5ecfdaa942aa	db-3	2026-12-05 02:51:45.925162+00
+\.
+
+
+--
+-- Data for Name: notifications; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY "public"."notifications" ("id", "user_id", "type", "title", "body", "link", "dedupe_key", "created_at") FROM stdin;
+3	29a1258f-1247-4ed0-8087-5ecfdaa942aa	absent	ষষ্ঠ শ্রেণি: 1 জন অনুপস্থিত (05/12/2026)	অনুপস্থিত: Fk · হাজিরা নিয়েছেন: Abdullah Fahim	/admin/attendance?date=2026-12-05&class=ষষ্ঠ	att-absent:ষষ্ঠ:2026-12-05	2026-12-05 02:50:08.477485+00
+4	185b24b2-123e-4985-a578-f257533b7d2c	absent	ষষ্ঠ শ্রেণি: 1 জন অনুপস্থিত (05/12/2026)	অনুপস্থিত: Fk · হাজিরা নিয়েছেন: Abdullah Fahim	/teacher/attendance?date=2026-12-05&class=ষষ্ঠ	att-absent:ষষ্ঠ:2026-12-05	2026-12-05 02:50:08.477485+00
 \.
 
 
@@ -635,11 +725,11 @@ COPY "public"."print_templates" ("id", "name", "class_name", "columns", "show_qr
 
 
 --
--- Data for Name: profiles; Type: TABLE DATA; Schema: public; Owner: postgres
+-- Data for Name: teacher_classes; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-COPY "public"."profiles" ("id", "full_name", "role", "created_at", "is_held", "held_at", "held_reason") FROM stdin;
-29a1258f-1247-4ed0-8087-5ecfdaa942aa	fahim618900@gmail.com	admin	2026-10-12 17:17:13.295432+00	f	\N	\N
+COPY "public"."teacher_classes" ("id", "teacher_id", "class_name", "assigned_by", "assigned_at") FROM stdin;
+1	185b24b2-123e-4985-a578-f257533b7d2c	ষষ্ঠ	\N	2026-12-04 22:21:28.696096+00
 \.
 
 
@@ -689,11 +779,7 @@ COPY "storage"."lifecycle_abandoned_artifacts" ("bucket_id", "key", "name", "ver
 --
 
 COPY "storage"."objects" ("id", "bucket_id", "name", "owner", "created_at", "updated_at", "last_accessed_at", "metadata", "version", "owner_id", "user_metadata", "archived_at", "is_delete_marker", "is_versioned") FROM stdin;
-dd3b702c-045a-4558-9dff-f07ea7c74320	student-photos	1791960998176-co9k3e.jpg	29a1258f-1247-4ed0-8087-5ecfdaa942aa	2026-10-14 06:56:40.207715+00	2026-10-14 06:56:40.207715+00	2026-10-14 06:56:40.207715+00	{"eTag": "\\"70b5a9c4f61e3e32873147f8b38c26ee\\"", "size": 2072431, "mimetype": "image/jpeg", "cacheControl": "max-age=3600", "lastModified": "2026-10-14T06:56:41.000Z", "contentLength": 2072431, "httpStatusCode": 200}	5282a048-ce84-4c87-8aa1-f797b8c75f16	29a1258f-1247-4ed0-8087-5ecfdaa942aa	{}	\N	f	f
-7eacf7b8-e794-4711-9dd0-55eca002cc10	student-photos	1791969983923-acv20s.jpg	29a1258f-1247-4ed0-8087-5ecfdaa942aa	2026-10-14 09:26:25.006979+00	2026-10-14 09:26:25.006979+00	2026-10-14 09:26:25.006979+00	{"eTag": "\\"643c0aa485b44aa4c3a9f6fc75bf1ed7\\"", "size": 1561983, "mimetype": "image/jpeg", "cacheControl": "max-age=3600", "lastModified": "2026-10-14T09:26:25.000Z", "contentLength": 1561983, "httpStatusCode": 200}	688fca0b-26f5-4a1a-9b0c-922ed5721cbc	29a1258f-1247-4ed0-8087-5ecfdaa942aa	{}	\N	f	f
-bb928bfd-fdb2-4473-ac74-340164030fdf	student-photos	1791976718713-m6saa3.jpg	29a1258f-1247-4ed0-8087-5ecfdaa942aa	2026-10-14 11:18:39.711633+00	2026-10-14 11:18:39.711633+00	2026-10-14 11:18:39.711633+00	{"eTag": "\\"6f3ee3ced94ae5fbdb49dea003348737\\"", "size": 923332, "mimetype": "image/jpeg", "cacheControl": "max-age=3600", "lastModified": "2026-10-14T11:18:40.000Z", "contentLength": 923332, "httpStatusCode": 200}	7e2269e9-65cb-4bad-b3cb-8a0ab898a120	29a1258f-1247-4ed0-8087-5ecfdaa942aa	{}	\N	f	f
-052ea04b-8f5c-429b-97c4-5470e15de226	student-photos	1792067141270-b5523.jpg	29a1258f-1247-4ed0-8087-5ecfdaa942aa	2026-10-15 12:25:50.524637+00	2026-10-15 12:25:50.524637+00	2026-10-15 12:25:50.524637+00	{"eTag": "\\"ac7c301b8ec9b340ff4694cede2595e1\\"", "size": 17731, "mimetype": "image/jpeg", "cacheControl": "max-age=3600", "lastModified": "2026-10-15T12:25:51.000Z", "contentLength": 17731, "httpStatusCode": 200}	3df77fcc-cd03-4456-ae6b-9e156e2f1795	29a1258f-1247-4ed0-8087-5ecfdaa942aa	{}	\N	f	f
-b02b7402-5a42-4964-90b2-1e2f1e3ccfa8	student-photos	1794634225799-lk6umf.jpg	29a1258f-1247-4ed0-8087-5ecfdaa942aa	2026-11-14 05:30:26.282201+00	2026-11-14 05:30:26.282201+00	2026-11-14 05:30:26.282201+00	{"eTag": "\\"ab89e4007e47bce94079196fba50c073\\"", "size": 132723, "mimetype": "image/jpeg", "cacheControl": "max-age=3600", "lastModified": "2026-11-14T05:30:27.000Z", "contentLength": 132723, "httpStatusCode": 200}	329fd0f3-e6bb-4488-a641-82b13cbaaa07	29a1258f-1247-4ed0-8087-5ecfdaa942aa	{}	\N	f	f
+02d2a4ec-e59a-4e0c-9912-47b2e2e2542e	student-photos	.emptyFolderPlaceholder	\N	2026-12-04 22:36:03.630944+00	2026-12-04 22:36:03.630944+00	2026-12-04 22:36:03.630944+00	{"eTag": "\\"d41d8cd98f00b204e9800998ecf8427e\\"", "size": 0, "mimetype": "application/octet-stream", "cacheControl": "max-age=3600", "lastModified": "2026-12-04T22:36:03.630Z", "contentLength": 0, "httpStatusCode": 200}	8cf7b329-db6d-4bea-91b4-47743fe9e23a	\N	{}	\N	f	f
 \.
 
 
@@ -725,35 +811,49 @@ COPY "storage"."vector_indexes" ("id", "name", "bucket_id", "data_type", "dimens
 -- Name: refresh_tokens_id_seq; Type: SEQUENCE SET; Schema: auth; Owner: supabase_auth_admin
 --
 
-SELECT pg_catalog.setval('"auth"."refresh_tokens_id_seq"', 87, true);
+SELECT pg_catalog.setval('"auth"."refresh_tokens_id_seq"', 105, true);
+
+
+--
+-- Name: attendance_records_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('"public"."attendance_records_id_seq"', 2, true);
+
+
+--
+-- Name: attendance_sessions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('"public"."attendance_sessions_id_seq"', 2, true);
 
 
 --
 -- Name: audit_logs_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('"public"."audit_logs_id_seq"', 78, true);
+SELECT pg_catalog.setval('"public"."audit_logs_id_seq"', 90, true);
 
 
 --
 -- Name: closed_months_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('"public"."closed_months_id_seq"', 2, true);
+SELECT pg_catalog.setval('"public"."closed_months_id_seq"', 1, false);
 
 
 --
 -- Name: event_payments_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('"public"."event_payments_id_seq"', 5, true);
+SELECT pg_catalog.setval('"public"."event_payments_id_seq"', 1, false);
 
 
 --
 -- Name: event_student_fees_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('"public"."event_student_fees_id_seq"', 2, true);
+SELECT pg_catalog.setval('"public"."event_student_fees_id_seq"', 1, false);
 
 
 --
@@ -774,14 +874,14 @@ SELECT pg_catalog.setval('"public"."expense_categories_id_seq"', 45, true);
 -- Name: expenses_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('"public"."expenses_id_seq"', 7, true);
+SELECT pg_catalog.setval('"public"."expenses_id_seq"', 1, false);
 
 
 --
 -- Name: fee_payments_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('"public"."fee_payments_id_seq"', 19, true);
+SELECT pg_catalog.setval('"public"."fee_payments_id_seq"', 1, true);
 
 
 --
@@ -795,35 +895,42 @@ SELECT pg_catalog.setval('"public"."income_categories_id_seq"', 28, true);
 -- Name: incomes_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('"public"."incomes_id_seq"', 10, true);
+SELECT pg_catalog.setval('"public"."incomes_id_seq"', 1, false);
 
 
 --
 -- Name: keep_alive_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('"public"."keep_alive_id_seq"', 51, true);
+SELECT pg_catalog.setval('"public"."keep_alive_id_seq"', 53, true);
 
 
 --
 -- Name: madrasah_events_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('"public"."madrasah_events_id_seq"', 1, true);
+SELECT pg_catalog.setval('"public"."madrasah_events_id_seq"', 1, false);
 
 
 --
 -- Name: monthly_fees_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('"public"."monthly_fees_id_seq"', 11, true);
+SELECT pg_catalog.setval('"public"."monthly_fees_id_seq"', 1, true);
 
 
 --
 -- Name: notification_reads_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('"public"."notification_reads_id_seq"', 20, true);
+SELECT pg_catalog.setval('"public"."notification_reads_id_seq"', 27, true);
+
+
+--
+-- Name: notifications_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('"public"."notifications_id_seq"', 4, true);
 
 
 --
@@ -837,13 +944,20 @@ SELECT pg_catalog.setval('"public"."print_templates_id_seq"', 1, false);
 -- Name: students_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('"public"."students_id_seq"', 13, true);
+SELECT pg_catalog.setval('"public"."students_id_seq"', 1, true);
+
+
+--
+-- Name: teacher_classes_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('"public"."teacher_classes_id_seq"', 1, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
--- \unrestrict paqrZKq6BZrH4qVa0MiczbBcSrKWkXaPA7LJRKP3jzffzwLVqIdVG0EUQH6wtWR
+-- \unrestrict AACeIIUIa80JuiGnS5thkPAyibLyUysWx3lZxHb5EMDKJOi7941EKdKxjy46dJ2
 
 RESET ALL;

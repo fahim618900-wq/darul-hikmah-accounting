@@ -45,6 +45,252 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA "extensions";
 
 
 
+CREATE OR REPLACE FUNCTION "public"."admin_approve_teacher"("p_user" "uuid", "p_classes" "text"[]) RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_role text;
+begin
+  if public.get_my_role() is distinct from 'admin' then
+    raise exception 'শুধু অ্যাডমিন এই কাজ করতে পারবেন';
+  end if;
+
+  select role into v_role from public.profiles where id = p_user;
+  if v_role is null then
+    raise exception 'ব্যবহারকারী পাওয়া যায়নি';
+  end if;
+  if v_role not in ('pending', 'teacher') then
+    raise exception 'এই ব্যবহারকারীর role আগে থেকেই আলাদা, তাকে শিক্ষক করা যাবে না';
+  end if;
+
+  update public.profiles
+  set role = 'teacher',
+      requested_role = 'teacher',
+      approved_at = now(),
+      is_held = false,
+      held_at = null,
+      held_reason = null
+  where id = p_user;
+
+  delete from public.teacher_classes where teacher_id = p_user;
+  insert into public.teacher_classes (teacher_id, class_name)
+  select p_user, c
+  from (
+    select distinct nullif(trim(x), '') as c
+    from unnest(coalesce(p_classes, '{}'::text[])) as x
+  ) s
+  where c is not null;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."admin_approve_teacher"("p_user" "uuid", "p_classes" "text"[]) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."admin_clear_all_data"() RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_candidates text[] := array[
+    'payment_receipt_items',
+    'payment_receipts',
+    'student_advance_ledger',
+    'event_payments',
+    'event_student_fees',
+    'madrasah_events',
+    'fee_payments',
+    'monthly_fees',
+    'incomes',
+    'expenses',
+    'attendance_records',
+    'attendance_sessions',
+    'students',
+    'closed_months'
+  ];
+  v_existing text[] := '{}';
+  v_name text;
+begin
+  if public.get_my_role() is distinct from 'admin' then
+    raise exception 'শুধু অ্যাডমিন সব ডেটা মুছতে পারবেন';
+  end if;
+
+  foreach v_name in array v_candidates loop
+    if to_regclass('public.' || quote_ident(v_name)) is not null then
+      v_existing := v_existing || v_name;
+    end if;
+  end loop;
+
+  execute 'truncate table '
+    || (select string_agg('public.' || quote_ident(x), ', ') from unnest(v_existing) as x)
+    || ' restart identity cascade';
+
+  insert into public.audit_logs (user_id, user_email, user_role, action, table_name, record_id, description)
+  values (
+    auth.uid(),
+    (select email from auth.users where id = auth.uid()),
+    'admin',
+    'delete',
+    'ALL',
+    '',
+    'অ্যাডমিন সব ডেটা মুছে ফেলেছেন: ' || array_to_string(v_existing, ', ')
+  );
+
+  return jsonb_build_object('cleared', to_jsonb(v_existing));
+end;
+$$;
+
+
+ALTER FUNCTION "public"."admin_clear_all_data"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."admin_revoke_teacher"("p_user" "uuid") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+begin
+  if public.get_my_role() is distinct from 'admin' then
+    raise exception 'শুধু অ্যাডমিন এই কাজ করতে পারবেন';
+  end if;
+  if not exists (select 1 from public.profiles where id = p_user and role = 'teacher') then
+    raise exception 'এই ব্যবহারকারী অনুমোদিত শিক্ষক নন';
+  end if;
+
+  update public.profiles
+  set role = 'pending',
+      requested_role = 'teacher',
+      approved_at = null,
+      is_held = false,
+      held_at = null,
+      held_reason = null
+  where id = p_user;
+
+  delete from public.teacher_classes where teacher_id = p_user;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."admin_revoke_teacher"("p_user" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."admin_set_teacher_active"("p_user" "uuid", "p_active" boolean, "p_reason" "text") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+begin
+  if public.get_my_role() is distinct from 'admin' then
+    raise exception 'শুধু অ্যাডমিন এই কাজ করতে পারবেন';
+  end if;
+  if not exists (select 1 from public.profiles where id = p_user and role = 'teacher') then
+    raise exception 'এই ব্যবহারকারী অনুমোদিত শিক্ষক নন';
+  end if;
+
+  update public.profiles
+  set is_held = not p_active,
+      held_at = case when p_active then null else now() end,
+      held_reason = case when p_active then null else nullif(trim(coalesce(p_reason, '')), '') end
+  where id = p_user;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."admin_set_teacher_active"("p_user" "uuid", "p_active" boolean, "p_reason" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."admin_set_teacher_classes"("p_user" "uuid", "p_classes" "text"[]) RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+begin
+  if public.get_my_role() is distinct from 'admin' then
+    raise exception 'শুধু অ্যাডমিন এই কাজ করতে পারবেন';
+  end if;
+  if not exists (select 1 from public.profiles where id = p_user and role = 'teacher') then
+    raise exception 'এই ব্যবহারকারী অনুমোদিত শিক্ষক নন';
+  end if;
+
+  delete from public.teacher_classes where teacher_id = p_user;
+  insert into public.teacher_classes (teacher_id, class_name)
+  select p_user, c
+  from (
+    select distinct nullif(trim(x), '') as c
+    from unnest(coalesce(p_classes, '{}'::text[])) as x
+  ) s
+  where c is not null;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."admin_set_teacher_classes"("p_user" "uuid", "p_classes" "text"[]) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."attendance_month_summary"("p_class" "text", "p_year" integer, "p_month" integer) RETURNS TABLE("student_id" bigint, "present_days" integer, "absent_days" integer, "late_days" integer, "leave_days" integer)
+    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_role text := public.get_my_role();
+  v_from date := make_date(p_year, p_month, 1);
+  v_to date := (make_date(p_year, p_month, 1) + interval '1 month - 1 day')::date;
+begin
+  if v_role = 'teacher' then
+    if not public.teacher_can_access_class(p_class) then
+      raise exception 'এই শ্রেণির হাজিরা দেখার অনুমতি আপনার নেই';
+    end if;
+  elsif v_role is null or v_role not in ('admin', 'accountant', 'viewer') then
+    raise exception 'অনুমতি নেই';
+  end if;
+
+  return query
+  select r.student_id,
+         count(*) filter (where r.status = 'present')::int,
+         count(*) filter (where r.status = 'absent')::int,
+         count(*) filter (where r.status = 'late')::int,
+         count(*) filter (where r.status = 'leave')::int
+  from public.attendance_records r
+  where r.class_name = p_class
+    and r.attendance_date between v_from and v_to
+  group by r.student_id;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."attendance_month_summary"("p_class" "text", "p_year" integer, "p_month" integer) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."class_teacher_ids"("p_class" "text") RETURNS SETOF "uuid"
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select tc.teacher_id
+  from public.teacher_classes tc
+  join public.profiles p on p.id = tc.teacher_id
+  where tc.class_name = p_class
+    and p.role = 'teacher'
+    and coalesce(p.is_held, false) = false;
+$$;
+
+
+ALTER FUNCTION "public"."class_teacher_ids"("p_class" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."cleanup_teacher_classes"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+begin
+  if old.role = 'teacher' and new.role <> 'teacher' then
+    delete from public.teacher_classes where teacher_id = new.id;
+  end if;
+  return new;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."cleanup_teacher_classes"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."create_monthly_fee_for_student"() RETURNS "trigger"
     LANGUAGE "plpgsql" SECURITY DEFINER
     AS $$
@@ -61,6 +307,16 @@ $$;
 
 
 ALTER FUNCTION "public"."create_monthly_fee_for_student"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."dhaka_today"() RETURNS "date"
+    LANGUAGE "sql" STABLE
+    AS $$
+  select (now() at time zone 'Asia/Dhaka')::date;
+$$;
+
+
+ALTER FUNCTION "public"."dhaka_today"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."get_my_role"() RETURNS "text"
@@ -114,22 +370,92 @@ $$;
 ALTER FUNCTION "public"."guard_event_payment_over_payable"() OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."handle_new_user"() RETURNS "trigger"
+CREATE OR REPLACE FUNCTION "public"."guard_teacher_student_write"() RETURNS "trigger"
     LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
     AS $$
 begin
-  insert into public.profiles (id, full_name, role)
+  if public.get_my_role() = 'teacher' then
+    if tg_op = 'INSERT' then
+      new.monthly_fee := 0;
+      new.discount := 0;
+      new.discount_reason := null;
+      new.status := 'active';
+      new.is_deleted := false;
+      new.deleted_at := null;
+    else
+      new.monthly_fee := old.monthly_fee;
+      new.discount := old.discount;
+      new.discount_reason := old.discount_reason;
+      new.status := old.status;
+      new.is_deleted := old.is_deleted;
+      new.deleted_at := old.deleted_at;
+      new.photo_url := old.photo_url;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."guard_teacher_student_write"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."handle_new_user"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+begin
+  insert into public.profiles (id, full_name, email, role, requested_role)
   values (
     new.id,
-    coalesce(new.raw_user_meta_data->>'full_name', new.email),
-    'pending'
-  );
+    coalesce(nullif(new.raw_user_meta_data->>'full_name', ''), new.email),
+    new.email,
+    'pending',
+    case when new.raw_user_meta_data->>'requested_role' = 'teacher' then 'teacher' else null end
+  )
+  on conflict (id) do nothing;
   return new;
 end;
 $$;
 
 
 ALTER FUNCTION "public"."handle_new_user"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."is_attendance_holiday"("p_date" "date") RETURNS boolean
+    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_weekly text;
+begin
+  select value into v_weekly from public.app_settings where key = 'attendance_weekly_holidays';
+  v_weekly := coalesce(v_weekly, '5');
+
+  if extract(dow from p_date)::int::text = any (string_to_array(replace(v_weekly, ' ', ''), ',')) then
+    return true;
+  end if;
+
+  return exists (select 1 from public.attendance_holidays where holiday_date = p_date);
+end;
+$$;
+
+
+ALTER FUNCTION "public"."is_attendance_holiday"("p_date" "date") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."is_finance_writer"() RETURNS boolean
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select coalesce(
+    (select role in ('admin','accountant') from public.profiles where id = auth.uid()),
+    false);
+$$;
+
+
+ALTER FUNCTION "public"."is_finance_writer"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."is_month_closed"("p_month" integer, "p_year" integer) RETURNS boolean
@@ -144,6 +470,19 @@ $$;
 
 
 ALTER FUNCTION "public"."is_month_closed"("p_month" integer, "p_year" integer) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."is_staff_role"() RETURNS boolean
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select coalesce(
+    (select role in ('admin','accountant','viewer') from public.profiles where id = auth.uid()),
+    false);
+$$;
+
+
+ALTER FUNCTION "public"."is_staff_role"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."log_audit"() RETURNS "trigger"
@@ -316,6 +655,59 @@ $$;
 ALTER FUNCTION "public"."prevent_closed_month_payment"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."protect_profile_columns"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+begin
+  if auth.uid() is null then            -- SQL Editor / service role
+    return new;
+  end if;
+  if public.get_my_role() = 'admin' then
+    return new;
+  end if;
+  if new.role           is distinct from old.role
+  or new.is_held        is distinct from old.is_held
+  or new.held_at        is distinct from old.held_at
+  or new.held_reason    is distinct from old.held_reason
+  or new.requested_role is distinct from old.requested_role
+  or new.approved_at    is distinct from old.approved_at
+  or new.approved_by    is distinct from old.approved_by
+  or new.email          is distinct from old.email
+  then
+    raise exception 'এই পরিবর্তনের অনুমতি নেই';
+  end if;
+  return new;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."protect_profile_columns"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."protect_profile_privileged_columns"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+begin
+  -- auth.uid() null মানে SQL Editor/সার্ভিস রোল — সেখানে বাধা নেই
+  if auth.uid() is not null and coalesce(public.get_my_role(), '') <> 'admin' then
+    new.role := old.role;
+    new.is_held := old.is_held;
+    new.held_at := old.held_at;
+    new.held_reason := old.held_reason;
+    new.requested_role := old.requested_role;
+    new.approved_at := old.approved_at;
+    new.email := old.email;
+  end if;
+  return new;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."protect_profile_privileged_columns"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."rls_auto_enable"() RETURNS "event_trigger"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'pg_catalog'
@@ -349,6 +741,344 @@ $$;
 
 ALTER FUNCTION "public"."rls_auto_enable"() OWNER TO "postgres";
 
+
+CREATE OR REPLACE FUNCTION "public"."run_attendance_checks"() RETURNS integer
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_today date := public.dhaka_today();
+  v_now_time time := (now() at time zone 'Asia/Dhaka')::time;
+  v_deadline time;
+  v_day date;
+  v_class text;
+  v_admin uuid;
+  v_teacher uuid;
+  v_created int := 0;
+  v_rows int;
+  v_title text;
+  v_body text;
+begin
+  if auth.uid() is null then
+    -- cron / SQL Editor থেকে চালালেও কাজ করবে
+    null;
+  elsif public.get_my_role() is null then
+    return 0;
+  end if;
+
+  select coalesce(nullif(value, '')::time, '10:00'::time) into v_deadline
+  from public.app_settings where key = 'attendance_deadline';
+  v_deadline := coalesce(v_deadline, '10:00'::time);
+
+  for v_day in select v_today - n from generate_series(0, 7) n order by 1 loop
+    if public.is_attendance_holiday(v_day) then
+      continue;
+    end if;
+    if v_day = v_today and v_now_time < v_deadline then
+      continue;
+    end if;
+
+    -- যে শ্রেণিতে সক্রিয় শিক্ষক বরাদ্দ আছে, সক্রিয় শিক্ষার্থী আছে, কিন্তু হাজিরা জমা পড়েনি
+    for v_class in
+      select distinct tc.class_name
+      from public.teacher_classes tc
+      join public.profiles p on p.id = tc.teacher_id
+      where p.role = 'teacher'
+        and coalesce(p.is_held, false) = false
+        and exists (
+          select 1 from public.students s
+          where s.class_name = tc.class_name
+            and s.status = 'active'
+            and coalesce(s.is_deleted, false) = false
+            and (s.admission_date is null or s.admission_date <= v_day)
+        )
+        and not exists (
+          select 1 from public.attendance_sessions a
+          where a.class_name = tc.class_name and a.attendance_date = v_day
+        )
+    loop
+      v_title := v_class || ' শ্রেণির হাজিরা তোলা হয়নি (' || to_char(v_day, 'DD/MM/YYYY') || ')';
+      v_body := 'এই শ্রেণির শিক্ষক এখনো হাজিরা জমা দেননি।';
+
+      for v_admin in select id from public.profiles where role = 'admin' and coalesce(is_held, false) = false loop
+        insert into public.notifications (user_id, type, title, body, link, dedupe_key)
+        values (v_admin, 'missing', v_title,
+                v_body || ' শিক্ষক: ' || coalesce((
+                  select string_agg(coalesce(p.full_name, p.email, ''), ', ')
+                  from public.class_teacher_ids(v_class) t
+                  join public.profiles p on p.id = t
+                ), '—'),
+                '/admin/attendance?date=' || v_day::text || '&class=' || v_class,
+                'att-missing:' || v_class || ':' || v_day::text)
+        on conflict do nothing;
+        get diagnostics v_rows = row_count;
+        v_created := v_created + v_rows;
+      end loop;
+
+      for v_teacher in select * from public.class_teacher_ids(v_class) loop
+        insert into public.notifications (user_id, type, title, body, link, dedupe_key)
+        values (v_teacher, 'missing', v_title,
+                'আপনি এই শ্রেণির হাজিরা এখনো জমা দেননি। দয়া করে এখনই হাজিরা তুলুন।',
+                '/teacher/attendance?date=' || v_day::text || '&class=' || v_class,
+                'att-missing:' || v_class || ':' || v_day::text)
+        on conflict do nothing;
+        get diagnostics v_rows = row_count;
+        v_created := v_created + v_rows;
+      end loop;
+    end loop;
+  end loop;
+
+  -- ৩০ দিনের বেশি পুরনো বার্তা পরিষ্কার
+  delete from public.notifications where created_at < now() - interval '30 days';
+
+  return v_created;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."run_attendance_checks"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."students_teacher_guard"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+begin
+  if auth.uid() is null or public.get_my_role() is distinct from 'teacher' then
+    return new;
+  end if;
+
+  if tg_op = 'INSERT' then
+    new.monthly_fee     := 0;
+    new.discount        := 0;
+    new.discount_reason := null;
+    new.status          := 'active';
+    new.is_deleted      := false;
+    new.deleted_at      := null;
+  else
+    if new.monthly_fee     is distinct from old.monthly_fee
+    or new.discount        is distinct from old.discount
+    or new.discount_reason is distinct from old.discount_reason
+    or new.status          is distinct from old.status
+    or new.is_deleted      is distinct from old.is_deleted
+    or new.deleted_at      is distinct from old.deleted_at
+    then
+      raise exception 'বেতন, ছাড়, স্ট্যাটাস বা মুছে ফেলার তথ্য শিক্ষক পরিবর্তন করতে পারবেন না';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."students_teacher_guard"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."submit_attendance"("p_class" "text", "p_date" "date", "p_entries" "jsonb") RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_role text := public.get_my_role();
+  v_uid uuid := auth.uid();
+  v_today date := public.dhaka_today();
+  v_edit_days int;
+  v_total int := 0;
+  v_present int := 0;
+  v_absent int := 0;
+  v_late int := 0;
+  v_leave int := 0;
+  v_expected int;
+  v_class_ok boolean;
+  v_names text;
+  v_taker text;
+  v_admin uuid;
+  v_teacher uuid;
+  v_date_bn text;
+  v_title text;
+  v_body text;
+begin
+  if v_uid is null or v_role not in ('admin', 'teacher') then
+    raise exception 'হাজিরা তোলার অনুমতি নেই';
+  end if;
+
+  if p_class is null or trim(p_class) = '' then
+    raise exception 'শ্রেণি দেওয়া হয়নি';
+  end if;
+
+  if v_role = 'teacher' and not public.teacher_can_access_class(p_class) then
+    raise exception 'এই শ্রেণির হাজিরা তোলার অনুমতি আপনার নেই';
+  end if;
+
+  if p_date is null or p_date > v_today then
+    raise exception 'ভবিষ্যতের তারিখে হাজিরা তোলা যাবে না';
+  end if;
+
+  if v_role = 'teacher' then
+    select coalesce(nullif(value, '')::int, 3) into v_edit_days
+    from public.app_settings where key = 'attendance_edit_days';
+    v_edit_days := coalesce(v_edit_days, 3);
+    if p_date < v_today - v_edit_days then
+      raise exception 'এত আগের হাজিরা শিক্ষক বদলাতে পারবেন না, অ্যাডমিনের সাথে যোগাযোগ করুন';
+    end if;
+  end if;
+
+  if public.is_attendance_holiday(p_date) then
+    raise exception 'এই দিনটি ছুটির দিন, হাজিরা তোলা যাবে না';
+  end if;
+
+  if jsonb_typeof(p_entries) is distinct from 'array' or jsonb_array_length(p_entries) = 0 then
+    raise exception 'কোনো শিক্ষার্থীর হাজিরা পাঠানো হয়নি';
+  end if;
+
+  -- শ্রেণির সব সক্রিয় শিক্ষার্থীর হাজিরাই একসাথে দিতে হবে (কেউ বাদ গেলে আটকাবে)
+  select count(*) into v_expected
+  from public.students
+  where class_name = p_class
+    and status = 'active'
+    and coalesce(is_deleted, false) = false;
+
+  -- আবদ্ধ ইনপুট: শুধু এই শ্রেণির সক্রিয় শিক্ষার্থী ও বৈধ status গ্রহণ
+  drop table if exists _att_in;
+  create temp table _att_in on commit drop as
+  select distinct on (s.id)
+         s.id as student_id,
+         e->>'status' as status,
+         nullif(trim(coalesce(e->>'note', '')), '') as note,
+         s.name as student_name
+  from jsonb_array_elements(p_entries) e
+  join public.students s on s.id = nullif(e->>'student_id', '')::bigint
+  where s.class_name = p_class
+    and s.status = 'active'
+    and coalesce(s.is_deleted, false) = false
+    and e->>'status' in ('present', 'absent', 'late', 'leave')
+  order by s.id;
+
+  select count(*) into v_total from _att_in;
+  if v_total = 0 then
+    raise exception 'বৈধ কোনো শিক্ষার্থীর হাজিরা পাওয়া যায়নি';
+  end if;
+  if v_total <> v_expected then
+    raise exception 'শ্রেণির সব শিক্ষার্থীর হাজিরা দিতে হবে (প্রয়োজন %, পাওয়া গেছে %)', v_expected, v_total;
+  end if;
+
+  insert into public.attendance_records
+    (student_id, class_name, attendance_date, status, note, marked_by, updated_at)
+  select student_id, p_class, p_date, status, note, v_uid, now()
+  from _att_in
+  on conflict (student_id, attendance_date) do update
+    set status = excluded.status,
+        note = excluded.note,
+        class_name = excluded.class_name,
+        marked_by = excluded.marked_by,
+        updated_at = now();
+
+  select
+    count(*) filter (where status = 'present'),
+    count(*) filter (where status = 'absent'),
+    count(*) filter (where status = 'late'),
+    count(*) filter (where status = 'leave')
+  into v_present, v_absent, v_late, v_leave
+  from _att_in;
+
+  insert into public.attendance_sessions
+    (class_name, attendance_date, taken_by, taken_at, total_count, present_count, absent_count, late_count, leave_count)
+  values
+    (p_class, p_date, v_uid, now(), v_total, v_present, v_absent, v_late, v_leave)
+  on conflict (class_name, attendance_date) do update
+    set taken_by = excluded.taken_by,
+        taken_at = now(),
+        total_count = excluded.total_count,
+        present_count = excluded.present_count,
+        absent_count = excluded.absent_count,
+        late_count = excluded.late_count,
+        leave_count = excluded.leave_count;
+
+  -- হাজিরা তোলা হয়ে গেছে, তাই "হাজিরা তোলা হয়নি" বার্তা সরিয়ে ফেলা
+  delete from public.notifications
+  where dedupe_key = 'att-missing:' || p_class || ':' || p_date::text;
+
+  -- অনুপস্থিত থাকলে বার্তা (আগের একই দিনের বার্তা নতুন করে বসানো, যেন সংশোধনেও ঠিক থাকে)
+  delete from public.notifications
+  where dedupe_key = 'att-absent:' || p_class || ':' || p_date::text;
+
+  if v_absent > 0 then
+    select string_agg(student_name, ', ' order by student_name)
+    into v_names
+    from (select student_name from _att_in where status = 'absent' order by student_name limit 15) x;
+    if v_absent > 15 then
+      v_names := v_names || ' ও আরো ' || (v_absent - 15) || ' জন';
+    end if;
+
+    select coalesce(full_name, email, 'শিক্ষক') into v_taker from public.profiles where id = v_uid;
+    v_date_bn := to_char(p_date, 'DD/MM/YYYY');
+    v_title := p_class || ' শ্রেণি: ' || v_absent || ' জন অনুপস্থিত (' || v_date_bn || ')';
+    v_body := 'অনুপস্থিত: ' || v_names || ' · হাজিরা নিয়েছেন: ' || v_taker;
+
+    for v_admin in select id from public.profiles where role = 'admin' and coalesce(is_held, false) = false loop
+      insert into public.notifications (user_id, type, title, body, link, dedupe_key)
+      values (v_admin, 'absent', v_title, v_body,
+              '/admin/attendance?date=' || p_date::text || '&class=' || p_class,
+              'att-absent:' || p_class || ':' || p_date::text)
+      on conflict do nothing;
+    end loop;
+
+    for v_teacher in select * from public.class_teacher_ids(p_class) loop
+      insert into public.notifications (user_id, type, title, body, link, dedupe_key)
+      values (v_teacher, 'absent', v_title, v_body,
+              '/teacher/attendance?date=' || p_date::text || '&class=' || p_class,
+              'att-absent:' || p_class || ':' || p_date::text)
+      on conflict do nothing;
+    end loop;
+  end if;
+
+  return jsonb_build_object(
+    'total', v_total, 'present', v_present, 'absent', v_absent, 'late', v_late, 'leave', v_leave
+  );
+end;
+$$;
+
+
+ALTER FUNCTION "public"."submit_attendance"("p_class" "text", "p_date" "date", "p_entries" "jsonb") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."teacher_can_access_class"("p_class" "text") RETURNS boolean
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select exists (
+    select 1
+    from public.teacher_classes tc
+    join public.profiles p on p.id = tc.teacher_id
+    where tc.teacher_id = auth.uid()
+      and tc.class_name = p_class
+      and p.role = 'teacher'
+      and coalesce(p.is_held, false) = false
+  );
+$$;
+
+
+ALTER FUNCTION "public"."teacher_can_access_class"("p_class" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."teacher_has_class"("p_class" "text") RETURNS boolean
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select exists (
+    select 1
+    from public.profiles p
+    join public.teacher_classes tc on tc.teacher_id = p.id
+    where p.id = auth.uid()
+      and p.role = 'teacher'
+      and coalesce(p.is_held, false) = false
+      and tc.class_name = p_class
+  );
+$$;
+
+
+ALTER FUNCTION "public"."teacher_has_class"("p_class" "text") OWNER TO "postgres";
+
 SET default_tablespace = '';
 
 SET default_table_access_method = "heap";
@@ -362,6 +1092,72 @@ CREATE TABLE IF NOT EXISTS "public"."app_settings" (
 
 
 ALTER TABLE "public"."app_settings" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."attendance_holidays" (
+    "holiday_date" "date" NOT NULL,
+    "reason" "text",
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."attendance_holidays" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."attendance_records" (
+    "id" bigint NOT NULL,
+    "student_id" bigint NOT NULL,
+    "class_name" "text" NOT NULL,
+    "attendance_date" "date" NOT NULL,
+    "status" "text" NOT NULL,
+    "note" "text",
+    "marked_by" "uuid",
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "attendance_records_status_check" CHECK (("status" = ANY (ARRAY['present'::"text", 'absent'::"text", 'late'::"text", 'leave'::"text"])))
+);
+
+
+ALTER TABLE "public"."attendance_records" OWNER TO "postgres";
+
+
+ALTER TABLE "public"."attendance_records" ALTER COLUMN "id" ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME "public"."attendance_records_id_seq"
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+
+CREATE TABLE IF NOT EXISTS "public"."attendance_sessions" (
+    "id" bigint NOT NULL,
+    "class_name" "text" NOT NULL,
+    "attendance_date" "date" NOT NULL,
+    "taken_by" "uuid",
+    "taken_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "total_count" integer DEFAULT 0 NOT NULL,
+    "present_count" integer DEFAULT 0 NOT NULL,
+    "absent_count" integer DEFAULT 0 NOT NULL,
+    "late_count" integer DEFAULT 0 NOT NULL,
+    "leave_count" integer DEFAULT 0 NOT NULL
+);
+
+
+ALTER TABLE "public"."attendance_sessions" OWNER TO "postgres";
+
+
+ALTER TABLE "public"."attendance_sessions" ALTER COLUMN "id" ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME "public"."attendance_sessions_id_seq"
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
 
 
 CREATE TABLE IF NOT EXISTS "public"."audit_logs" (
@@ -609,7 +1405,7 @@ CREATE TABLE IF NOT EXISTS "public"."fee_payments" (
 ALTER TABLE "public"."fee_payments" OWNER TO "postgres";
 
 
-CREATE OR REPLACE VIEW "public"."fee_payments_detail" AS
+CREATE OR REPLACE VIEW "public"."fee_payments_detail" WITH ("security_invoker"='on') AS
  SELECT "id",
     "student_id",
     "month",
@@ -839,6 +1635,32 @@ ALTER SEQUENCE "public"."notification_reads_id_seq" OWNED BY "public"."notificat
 
 
 
+CREATE TABLE IF NOT EXISTS "public"."notifications" (
+    "id" bigint NOT NULL,
+    "user_id" "uuid" NOT NULL,
+    "type" "text" NOT NULL,
+    "title" "text" NOT NULL,
+    "body" "text",
+    "link" "text",
+    "dedupe_key" "text",
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."notifications" OWNER TO "postgres";
+
+
+ALTER TABLE "public"."notifications" ALTER COLUMN "id" ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME "public"."notifications_id_seq"
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+
 CREATE TABLE IF NOT EXISTS "public"."print_templates" (
     "id" bigint NOT NULL,
     "name" "text" NOT NULL,
@@ -880,7 +1702,12 @@ CREATE TABLE IF NOT EXISTS "public"."profiles" (
     "is_held" boolean DEFAULT false,
     "held_at" timestamp with time zone,
     "held_reason" "text",
-    CONSTRAINT "profiles_role_check" CHECK (("role" = ANY (ARRAY['pending'::"text", 'admin'::"text", 'accountant'::"text", 'viewer'::"text"])))
+    "email" "text",
+    "requested_role" "text",
+    "approved_at" timestamp with time zone,
+    "approved_by" "uuid",
+    CONSTRAINT "profiles_requested_role_check" CHECK ((("requested_role" IS NULL) OR ("requested_role" = 'teacher'::"text"))),
+    CONSTRAINT "profiles_role_check" CHECK (("role" = ANY (ARRAY['pending'::"text", 'admin'::"text", 'accountant'::"text", 'viewer'::"text", 'teacher'::"text"])))
 );
 
 
@@ -946,7 +1773,30 @@ ALTER SEQUENCE "public"."students_id_seq" OWNED BY "public"."students"."id";
 
 
 
-CREATE OR REPLACE VIEW "public"."transactions_all" AS
+CREATE TABLE IF NOT EXISTS "public"."teacher_classes" (
+    "id" bigint NOT NULL,
+    "teacher_id" "uuid" NOT NULL,
+    "class_name" "text" NOT NULL,
+    "assigned_by" "uuid",
+    "assigned_at" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."teacher_classes" OWNER TO "postgres";
+
+
+ALTER TABLE "public"."teacher_classes" ALTER COLUMN "id" ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME "public"."teacher_classes_id_seq"
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+
+CREATE OR REPLACE VIEW "public"."transactions_all" WITH ("security_invoker"='on') AS
  SELECT 'income'::"text" AS "type",
     "i"."id",
     "i"."entry_date" AS "date",
@@ -1045,6 +1895,31 @@ ALTER TABLE ONLY "public"."students" ALTER COLUMN "id" SET DEFAULT "nextval"('"p
 
 ALTER TABLE ONLY "public"."app_settings"
     ADD CONSTRAINT "app_settings_pkey" PRIMARY KEY ("key");
+
+
+
+ALTER TABLE ONLY "public"."attendance_holidays"
+    ADD CONSTRAINT "attendance_holidays_pkey" PRIMARY KEY ("holiday_date");
+
+
+
+ALTER TABLE ONLY "public"."attendance_records"
+    ADD CONSTRAINT "attendance_records_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."attendance_records"
+    ADD CONSTRAINT "attendance_records_student_id_attendance_date_key" UNIQUE ("student_id", "attendance_date");
+
+
+
+ALTER TABLE ONLY "public"."attendance_sessions"
+    ADD CONSTRAINT "attendance_sessions_class_name_attendance_date_key" UNIQUE ("class_name", "attendance_date");
+
+
+
+ALTER TABLE ONLY "public"."attendance_sessions"
+    ADD CONSTRAINT "attendance_sessions_pkey" PRIMARY KEY ("id");
 
 
 
@@ -1148,6 +2023,11 @@ ALTER TABLE ONLY "public"."notification_reads"
 
 
 
+ALTER TABLE ONLY "public"."notifications"
+    ADD CONSTRAINT "notifications_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."print_templates"
     ADD CONSTRAINT "print_templates_pkey" PRIMARY KEY ("id");
 
@@ -1165,6 +2045,20 @@ ALTER TABLE ONLY "public"."students"
 
 ALTER TABLE ONLY "public"."students"
     ADD CONSTRAINT "students_student_id_key" UNIQUE ("student_id");
+
+
+
+ALTER TABLE ONLY "public"."teacher_classes"
+    ADD CONSTRAINT "teacher_classes_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."teacher_classes"
+    ADD CONSTRAINT "teacher_classes_teacher_id_class_name_key" UNIQUE ("teacher_id", "class_name");
+
+
+
+CREATE INDEX "attendance_records_class_date_idx" ON "public"."attendance_records" USING "btree" ("class_name", "attendance_date");
 
 
 
@@ -1216,6 +2110,22 @@ CREATE UNIQUE INDEX "monthly_fees_unique_idx" ON "public"."monthly_fees" USING "
 
 
 
+CREATE INDEX "notifications_user_created_idx" ON "public"."notifications" USING "btree" ("user_id", "created_at" DESC);
+
+
+
+CREATE UNIQUE INDEX "notifications_user_dedupe_idx" ON "public"."notifications" USING "btree" ("user_id", "dedupe_key") WHERE ("dedupe_key" IS NOT NULL);
+
+
+
+CREATE INDEX "teacher_classes_class_idx" ON "public"."teacher_classes" USING "btree" ("class_name");
+
+
+
+CREATE INDEX "teacher_classes_teacher_idx" ON "public"."teacher_classes" USING "btree" ("teacher_id");
+
+
+
 CREATE OR REPLACE TRIGGER "audit_app_settings" AFTER INSERT OR DELETE OR UPDATE ON "public"."app_settings" FOR EACH ROW EXECUTE FUNCTION "public"."log_audit"();
 
 
@@ -1244,6 +2154,10 @@ CREATE OR REPLACE TRIGGER "guard_event_payment_over_payable" BEFORE INSERT OR UP
 
 
 
+CREATE OR REPLACE TRIGGER "guard_teacher_student_write" BEFORE INSERT OR UPDATE ON "public"."students" FOR EACH ROW EXECUTE FUNCTION "public"."guard_teacher_student_write"();
+
+
+
 CREATE OR REPLACE TRIGGER "on_student_created" AFTER INSERT ON "public"."students" FOR EACH ROW EXECUTE FUNCTION "public"."create_monthly_fee_for_student"();
 
 
@@ -1257,6 +2171,37 @@ CREATE OR REPLACE TRIGGER "prevent_closed_month_income" BEFORE INSERT OR DELETE 
 
 
 CREATE OR REPLACE TRIGGER "prevent_closed_month_payment" BEFORE INSERT OR DELETE OR UPDATE ON "public"."fee_payments" FOR EACH ROW EXECUTE FUNCTION "public"."prevent_closed_month_payment"();
+
+
+
+CREATE OR REPLACE TRIGGER "protect_profile_privileged_columns" BEFORE UPDATE ON "public"."profiles" FOR EACH ROW EXECUTE FUNCTION "public"."protect_profile_privileged_columns"();
+
+
+
+CREATE OR REPLACE TRIGGER "trg_cleanup_teacher_classes" AFTER UPDATE OF "role" ON "public"."profiles" FOR EACH ROW EXECUTE FUNCTION "public"."cleanup_teacher_classes"();
+
+
+
+CREATE OR REPLACE TRIGGER "trg_protect_profile_columns" BEFORE UPDATE ON "public"."profiles" FOR EACH ROW EXECUTE FUNCTION "public"."protect_profile_columns"();
+
+
+
+CREATE OR REPLACE TRIGGER "trg_students_teacher_guard" BEFORE INSERT OR UPDATE ON "public"."students" FOR EACH ROW EXECUTE FUNCTION "public"."students_teacher_guard"();
+
+
+
+ALTER TABLE ONLY "public"."attendance_records"
+    ADD CONSTRAINT "attendance_records_marked_by_fkey" FOREIGN KEY ("marked_by") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."attendance_records"
+    ADD CONSTRAINT "attendance_records_student_id_fkey" FOREIGN KEY ("student_id") REFERENCES "public"."students"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."attendance_sessions"
+    ADD CONSTRAINT "attendance_sessions_taken_by_fkey" FOREIGN KEY ("taken_by") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
 
 
 
@@ -1350,13 +2295,33 @@ ALTER TABLE ONLY "public"."notification_reads"
 
 
 
+ALTER TABLE ONLY "public"."notifications"
+    ADD CONSTRAINT "notifications_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."print_templates"
     ADD CONSTRAINT "print_templates_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "auth"."users"("id");
 
 
 
 ALTER TABLE ONLY "public"."profiles"
+    ADD CONSTRAINT "profiles_approved_by_fkey" FOREIGN KEY ("approved_by") REFERENCES "auth"."users"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."profiles"
     ADD CONSTRAINT "profiles_id_fkey" FOREIGN KEY ("id") REFERENCES "auth"."users"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."teacher_classes"
+    ADD CONSTRAINT "teacher_classes_assigned_by_fkey" FOREIGN KEY ("assigned_by") REFERENCES "auth"."users"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."teacher_classes"
+    ADD CONSTRAINT "teacher_classes_teacher_id_fkey" FOREIGN KEY ("teacher_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
 
 
 
@@ -1384,6 +2349,18 @@ CREATE POLICY "admin insert app_settings" ON "public"."app_settings" FOR INSERT 
 
 
 
+CREATE POLICY "admin manage attendance_holidays" ON "public"."attendance_holidays" TO "authenticated" USING (("public"."get_my_role"() = 'admin'::"text")) WITH CHECK (("public"."get_my_role"() = 'admin'::"text"));
+
+
+
+CREATE POLICY "admin manage attendance_records" ON "public"."attendance_records" TO "authenticated" USING (("public"."get_my_role"() = 'admin'::"text")) WITH CHECK (("public"."get_my_role"() = 'admin'::"text"));
+
+
+
+CREATE POLICY "admin manage attendance_sessions" ON "public"."attendance_sessions" TO "authenticated" USING (("public"."get_my_role"() = 'admin'::"text")) WITH CHECK (("public"."get_my_role"() = 'admin'::"text"));
+
+
+
 CREATE POLICY "admin manage closed_months" ON "public"."closed_months" TO "authenticated" USING (("public"."get_my_role"() = 'admin'::"text")) WITH CHECK (("public"."get_my_role"() = 'admin'::"text"));
 
 
@@ -1393,6 +2370,10 @@ CREATE POLICY "admin manage excel_column_templates" ON "public"."excel_column_te
 
 
 CREATE POLICY "admin manage print_templates" ON "public"."print_templates" TO "authenticated" USING (("public"."get_my_role"() = 'admin'::"text")) WITH CHECK (("public"."get_my_role"() = 'admin'::"text"));
+
+
+
+CREATE POLICY "admin manage teacher_classes" ON "public"."teacher_classes" TO "authenticated" USING (("public"."get_my_role"() = 'admin'::"text")) WITH CHECK (("public"."get_my_role"() = 'admin'::"text"));
 
 
 
@@ -1416,23 +2397,23 @@ CREATE POLICY "admin update app_settings" ON "public"."app_settings" FOR UPDATE 
 
 
 
-CREATE POLICY "admin/accountant can insert expenses" ON "public"."expenses" FOR INSERT TO "authenticated" WITH CHECK (true);
+CREATE POLICY "admin/accountant insert expenses" ON "public"."expenses" FOR INSERT TO "authenticated" WITH CHECK (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accountant'::"text"])));
 
 
 
-CREATE POLICY "admin/accountant can insert incomes" ON "public"."incomes" FOR INSERT TO "authenticated" WITH CHECK (true);
+CREATE POLICY "admin/accountant insert fee_payments" ON "public"."fee_payments" FOR INSERT TO "authenticated" WITH CHECK (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accountant'::"text"])));
 
 
 
-CREATE POLICY "admin/accountant can insert students" ON "public"."students" FOR INSERT TO "authenticated" WITH CHECK (true);
+CREATE POLICY "admin/accountant insert incomes" ON "public"."incomes" FOR INSERT TO "authenticated" WITH CHECK (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accountant'::"text"])));
 
 
 
-CREATE POLICY "admin/accountant insert fee_payments" ON "public"."fee_payments" FOR INSERT TO "authenticated" WITH CHECK (true);
+CREATE POLICY "admin/accountant insert monthly_fees" ON "public"."monthly_fees" FOR INSERT TO "authenticated" WITH CHECK (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accountant'::"text"])));
 
 
 
-CREATE POLICY "admin/accountant insert monthly_fees" ON "public"."monthly_fees" FOR INSERT TO "authenticated" WITH CHECK (true);
+CREATE POLICY "admin/accountant insert students" ON "public"."students" FOR INSERT TO "authenticated" WITH CHECK (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accountant'::"text"])));
 
 
 
@@ -1452,11 +2433,11 @@ CREATE POLICY "admin/accountant manage madrasah_events" ON "public"."madrasah_ev
 
 
 
-CREATE POLICY "admin/accountant update fee_payments" ON "public"."fee_payments" FOR UPDATE TO "authenticated" USING (true);
+CREATE POLICY "admin/accountant update fee_payments" ON "public"."fee_payments" FOR UPDATE TO "authenticated" USING (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accountant'::"text"])));
 
 
 
-CREATE POLICY "admin/accountant update monthly_fees" ON "public"."monthly_fees" FOR UPDATE TO "authenticated" USING (true);
+CREATE POLICY "admin/accountant update monthly_fees" ON "public"."monthly_fees" FOR UPDATE TO "authenticated" USING (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accountant'::"text"])));
 
 
 
@@ -1473,6 +2454,15 @@ CREATE POLICY "anyone insert audit_logs" ON "public"."audit_logs" FOR INSERT TO 
 
 
 ALTER TABLE "public"."app_settings" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."attendance_holidays" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."attendance_records" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."attendance_sessions" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."audit_logs" ENABLE ROW LEVEL SECURITY;
@@ -1508,30 +2498,6 @@ ALTER TABLE "public"."incomes" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."keep_alive" ENABLE ROW LEVEL SECURITY;
 
 
-CREATE POLICY "logged in read monthly_fees" ON "public"."monthly_fees" FOR SELECT TO "authenticated" USING (true);
-
-
-
-CREATE POLICY "logged in users can read expense_categories" ON "public"."expense_categories" FOR SELECT TO "authenticated" USING (true);
-
-
-
-CREATE POLICY "logged in users can read expenses" ON "public"."expenses" FOR SELECT TO "authenticated" USING (true);
-
-
-
-CREATE POLICY "logged in users can read income_categories" ON "public"."income_categories" FOR SELECT TO "authenticated" USING (true);
-
-
-
-CREATE POLICY "logged in users can read incomes" ON "public"."incomes" FOR SELECT TO "authenticated" USING (true);
-
-
-
-CREATE POLICY "logged in users read fee_payments" ON "public"."fee_payments" FOR SELECT TO "authenticated" USING (true);
-
-
-
 ALTER TABLE "public"."madrasah_events" ENABLE ROW LEVEL SECURITY;
 
 
@@ -1539,6 +2505,9 @@ ALTER TABLE "public"."monthly_fees" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."notification_reads" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."notifications" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."print_templates" ENABLE ROW LEVEL SECURITY;
@@ -1555,42 +2524,117 @@ CREATE POLICY "public read student basic info" ON "public"."students" FOR SELECT
 
 
 
-CREATE POLICY "read closed_months" ON "public"."closed_months" FOR SELECT TO "authenticated" USING (true);
+CREATE POLICY "read attendance_holidays" ON "public"."attendance_holidays" FOR SELECT TO "authenticated" USING (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accountant'::"text", 'viewer'::"text", 'teacher'::"text"])));
 
 
 
-CREATE POLICY "read event_payments" ON "public"."event_payments" FOR SELECT TO "authenticated" USING (true);
+CREATE POLICY "read closed_months" ON "public"."closed_months" FOR SELECT TO "authenticated" USING (( SELECT "public"."is_staff_role"() AS "is_staff_role"));
 
 
 
-CREATE POLICY "read event_student_fees" ON "public"."event_student_fees" FOR SELECT TO "authenticated" USING (true);
+CREATE POLICY "read event_payments" ON "public"."event_payments" FOR SELECT TO "authenticated" USING (( SELECT "public"."is_staff_role"() AS "is_staff_role"));
 
 
 
-CREATE POLICY "read excel_column_templates" ON "public"."excel_column_templates" FOR SELECT TO "authenticated" USING (true);
+CREATE POLICY "read event_student_fees" ON "public"."event_student_fees" FOR SELECT TO "authenticated" USING (( SELECT "public"."is_staff_role"() AS "is_staff_role"));
 
 
 
-CREATE POLICY "read madrasah_events" ON "public"."madrasah_events" FOR SELECT TO "authenticated" USING (true);
+CREATE POLICY "read excel_column_templates" ON "public"."excel_column_templates" FOR SELECT TO "authenticated" USING (( SELECT "public"."is_staff_role"() AS "is_staff_role"));
 
 
 
-CREATE POLICY "read print_templates" ON "public"."print_templates" FOR SELECT TO "authenticated" USING (true);
+CREATE POLICY "read madrasah_events" ON "public"."madrasah_events" FOR SELECT TO "authenticated" USING (( SELECT "public"."is_staff_role"() AS "is_staff_role"));
 
 
 
-CREATE POLICY "read students" ON "public"."students" FOR SELECT TO "authenticated" USING ((("is_deleted" = false) OR ("public"."get_my_role"() = 'admin'::"text")));
+CREATE POLICY "read print_templates" ON "public"."print_templates" FOR SELECT TO "authenticated" USING (( SELECT "public"."is_staff_role"() AS "is_staff_role"));
+
+
+
+CREATE POLICY "read students" ON "public"."students" FOR SELECT TO "authenticated" USING ((("public"."get_my_role"() = 'admin'::"text") OR (("public"."get_my_role"() = ANY (ARRAY['accountant'::"text", 'viewer'::"text"])) AND (COALESCE("is_deleted", false) = false))));
+
+
+
+CREATE POLICY "staff and teacher insert students" ON "public"."students" FOR INSERT TO "authenticated" WITH CHECK ((( SELECT "public"."is_finance_writer"() AS "is_finance_writer") OR "public"."teacher_has_class"("class_name")));
+
+
+
+CREATE POLICY "staff read attendance_records" ON "public"."attendance_records" FOR SELECT TO "authenticated" USING (("public"."get_my_role"() = ANY (ARRAY['accountant'::"text", 'viewer'::"text"])));
+
+
+
+CREATE POLICY "staff read attendance_sessions" ON "public"."attendance_sessions" FOR SELECT TO "authenticated" USING (("public"."get_my_role"() = ANY (ARRAY['accountant'::"text", 'viewer'::"text"])));
+
+
+
+CREATE POLICY "staff read expense_categories" ON "public"."expense_categories" FOR SELECT TO "authenticated" USING (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accountant'::"text", 'viewer'::"text"])));
+
+
+
+CREATE POLICY "staff read expenses" ON "public"."expenses" FOR SELECT TO "authenticated" USING (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accountant'::"text", 'viewer'::"text"])));
+
+
+
+CREATE POLICY "staff read fee_payments" ON "public"."fee_payments" FOR SELECT TO "authenticated" USING (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accountant'::"text", 'viewer'::"text"])));
+
+
+
+CREATE POLICY "staff read income_categories" ON "public"."income_categories" FOR SELECT TO "authenticated" USING (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accountant'::"text", 'viewer'::"text"])));
+
+
+
+CREATE POLICY "staff read incomes" ON "public"."incomes" FOR SELECT TO "authenticated" USING (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accountant'::"text", 'viewer'::"text"])));
+
+
+
+CREATE POLICY "staff read monthly_fees" ON "public"."monthly_fees" FOR SELECT TO "authenticated" USING (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accountant'::"text", 'viewer'::"text"])));
 
 
 
 ALTER TABLE "public"."students" ENABLE ROW LEVEL SECURITY;
 
 
-CREATE POLICY "users insert own profile" ON "public"."profiles" FOR INSERT TO "authenticated" WITH CHECK (("id" = "auth"."uid"()));
+CREATE POLICY "teacher insert own class students" ON "public"."students" FOR INSERT TO "authenticated" WITH CHECK ((("public"."get_my_role"() = 'teacher'::"text") AND "public"."teacher_can_access_class"("class_name")));
+
+
+
+CREATE POLICY "teacher read own class attendance_records" ON "public"."attendance_records" FOR SELECT TO "authenticated" USING ((("public"."get_my_role"() = 'teacher'::"text") AND "public"."teacher_can_access_class"("class_name")));
+
+
+
+CREATE POLICY "teacher read own class attendance_sessions" ON "public"."attendance_sessions" FOR SELECT TO "authenticated" USING ((("public"."get_my_role"() = 'teacher'::"text") AND "public"."teacher_can_access_class"("class_name")));
+
+
+
+CREATE POLICY "teacher read own class students" ON "public"."students" FOR SELECT TO "authenticated" USING ((("public"."get_my_role"() = 'teacher'::"text") AND (COALESCE("is_deleted", false) = false) AND "public"."teacher_can_access_class"("class_name")));
+
+
+
+CREATE POLICY "teacher read own classes" ON "public"."teacher_classes" FOR SELECT TO "authenticated" USING (("teacher_id" = "auth"."uid"()));
+
+
+
+CREATE POLICY "teacher update own class students" ON "public"."students" FOR UPDATE TO "authenticated" USING ((("public"."get_my_role"() = 'teacher'::"text") AND (COALESCE("is_deleted", false) = false) AND "public"."teacher_can_access_class"("class_name"))) WITH CHECK ((("public"."get_my_role"() = 'teacher'::"text") AND "public"."teacher_can_access_class"("class_name")));
+
+
+
+ALTER TABLE "public"."teacher_classes" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "users delete own notifications" ON "public"."notifications" FOR DELETE TO "authenticated" USING (("user_id" = "auth"."uid"()));
+
+
+
+CREATE POLICY "users insert own profile" ON "public"."profiles" FOR INSERT TO "authenticated" WITH CHECK ((("id" = "auth"."uid"()) AND ("role" = 'pending'::"text")));
 
 
 
 CREATE POLICY "users manage own notification reads" ON "public"."notification_reads" TO "authenticated" USING (("user_id" = "auth"."uid"())) WITH CHECK (("user_id" = "auth"."uid"()));
+
+
+
+CREATE POLICY "users read own notifications" ON "public"."notifications" FOR SELECT TO "authenticated" USING (("user_id" = "auth"."uid"()));
 
 
 
@@ -1761,9 +2805,62 @@ GRANT USAGE ON SCHEMA "public" TO "service_role";
 
 
 
+REVOKE ALL ON FUNCTION "public"."admin_approve_teacher"("p_user" "uuid", "p_classes" "text"[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_approve_teacher"("p_user" "uuid", "p_classes" "text"[]) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."admin_approve_teacher"("p_user" "uuid", "p_classes" "text"[]) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."admin_clear_all_data"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_clear_all_data"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."admin_clear_all_data"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."admin_revoke_teacher"("p_user" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_revoke_teacher"("p_user" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."admin_revoke_teacher"("p_user" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."admin_set_teacher_active"("p_user" "uuid", "p_active" boolean, "p_reason" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_set_teacher_active"("p_user" "uuid", "p_active" boolean, "p_reason" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."admin_set_teacher_active"("p_user" "uuid", "p_active" boolean, "p_reason" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."admin_set_teacher_classes"("p_user" "uuid", "p_classes" "text"[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_set_teacher_classes"("p_user" "uuid", "p_classes" "text"[]) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."admin_set_teacher_classes"("p_user" "uuid", "p_classes" "text"[]) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."attendance_month_summary"("p_class" "text", "p_year" integer, "p_month" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."attendance_month_summary"("p_class" "text", "p_year" integer, "p_month" integer) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."attendance_month_summary"("p_class" "text", "p_year" integer, "p_month" integer) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."class_teacher_ids"("p_class" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."class_teacher_ids"("p_class" "text") TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."cleanup_teacher_classes"() TO "anon";
+GRANT ALL ON FUNCTION "public"."cleanup_teacher_classes"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."cleanup_teacher_classes"() TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."create_monthly_fee_for_student"() TO "anon";
 GRANT ALL ON FUNCTION "public"."create_monthly_fee_for_student"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."create_monthly_fee_for_student"() TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."dhaka_today"() TO "anon";
+GRANT ALL ON FUNCTION "public"."dhaka_today"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."dhaka_today"() TO "service_role";
 
 
 
@@ -1779,15 +2876,39 @@ GRANT ALL ON FUNCTION "public"."guard_event_payment_over_payable"() TO "service_
 
 
 
+GRANT ALL ON FUNCTION "public"."guard_teacher_student_write"() TO "anon";
+GRANT ALL ON FUNCTION "public"."guard_teacher_student_write"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."guard_teacher_student_write"() TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."handle_new_user"() TO "anon";
 GRANT ALL ON FUNCTION "public"."handle_new_user"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."handle_new_user"() TO "service_role";
 
 
 
+GRANT ALL ON FUNCTION "public"."is_attendance_holiday"("p_date" "date") TO "anon";
+GRANT ALL ON FUNCTION "public"."is_attendance_holiday"("p_date" "date") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."is_attendance_holiday"("p_date" "date") TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."is_finance_writer"() TO "anon";
+GRANT ALL ON FUNCTION "public"."is_finance_writer"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."is_finance_writer"() TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."is_month_closed"("p_month" integer, "p_year" integer) TO "anon";
 GRANT ALL ON FUNCTION "public"."is_month_closed"("p_month" integer, "p_year" integer) TO "authenticated";
 GRANT ALL ON FUNCTION "public"."is_month_closed"("p_month" integer, "p_year" integer) TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."is_staff_role"() TO "anon";
+GRANT ALL ON FUNCTION "public"."is_staff_role"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."is_staff_role"() TO "service_role";
 
 
 
@@ -1815,9 +2936,51 @@ GRANT ALL ON FUNCTION "public"."prevent_closed_month_payment"() TO "service_role
 
 
 
+GRANT ALL ON FUNCTION "public"."protect_profile_columns"() TO "anon";
+GRANT ALL ON FUNCTION "public"."protect_profile_columns"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."protect_profile_columns"() TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."protect_profile_privileged_columns"() TO "anon";
+GRANT ALL ON FUNCTION "public"."protect_profile_privileged_columns"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."protect_profile_privileged_columns"() TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."rls_auto_enable"() TO "anon";
 GRANT ALL ON FUNCTION "public"."rls_auto_enable"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."rls_auto_enable"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."run_attendance_checks"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."run_attendance_checks"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."run_attendance_checks"() TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."students_teacher_guard"() TO "anon";
+GRANT ALL ON FUNCTION "public"."students_teacher_guard"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."students_teacher_guard"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."submit_attendance"("p_class" "text", "p_date" "date", "p_entries" "jsonb") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."submit_attendance"("p_class" "text", "p_date" "date", "p_entries" "jsonb") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."submit_attendance"("p_class" "text", "p_date" "date", "p_entries" "jsonb") TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."teacher_can_access_class"("p_class" "text") TO "anon";
+GRANT ALL ON FUNCTION "public"."teacher_can_access_class"("p_class" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."teacher_can_access_class"("p_class" "text") TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."teacher_has_class"("p_class" "text") TO "anon";
+GRANT ALL ON FUNCTION "public"."teacher_has_class"("p_class" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."teacher_has_class"("p_class" "text") TO "service_role";
 
 
 
@@ -1839,6 +3002,33 @@ GRANT ALL ON FUNCTION "public"."rls_auto_enable"() TO "service_role";
 GRANT ALL ON TABLE "public"."app_settings" TO "anon";
 GRANT ALL ON TABLE "public"."app_settings" TO "authenticated";
 GRANT ALL ON TABLE "public"."app_settings" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."attendance_holidays" TO "authenticated";
+GRANT ALL ON TABLE "public"."attendance_holidays" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."attendance_records" TO "authenticated";
+GRANT ALL ON TABLE "public"."attendance_records" TO "service_role";
+
+
+
+GRANT ALL ON SEQUENCE "public"."attendance_records_id_seq" TO "anon";
+GRANT ALL ON SEQUENCE "public"."attendance_records_id_seq" TO "authenticated";
+GRANT ALL ON SEQUENCE "public"."attendance_records_id_seq" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."attendance_sessions" TO "authenticated";
+GRANT ALL ON TABLE "public"."attendance_sessions" TO "service_role";
+
+
+
+GRANT ALL ON SEQUENCE "public"."attendance_sessions_id_seq" TO "anon";
+GRANT ALL ON SEQUENCE "public"."attendance_sessions_id_seq" TO "authenticated";
+GRANT ALL ON SEQUENCE "public"."attendance_sessions_id_seq" TO "service_role";
 
 
 
@@ -2022,6 +3212,17 @@ GRANT ALL ON SEQUENCE "public"."notification_reads_id_seq" TO "service_role";
 
 
 
+GRANT ALL ON TABLE "public"."notifications" TO "authenticated";
+GRANT ALL ON TABLE "public"."notifications" TO "service_role";
+
+
+
+GRANT ALL ON SEQUENCE "public"."notifications_id_seq" TO "anon";
+GRANT ALL ON SEQUENCE "public"."notifications_id_seq" TO "authenticated";
+GRANT ALL ON SEQUENCE "public"."notifications_id_seq" TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."print_templates" TO "anon";
 GRANT ALL ON TABLE "public"."print_templates" TO "authenticated";
 GRANT ALL ON TABLE "public"."print_templates" TO "service_role";
@@ -2058,7 +3259,18 @@ GRANT ALL ON SEQUENCE "public"."students_id_seq" TO "service_role";
 
 
 
-GRANT ALL ON TABLE "public"."transactions_all" TO "anon";
+GRANT ALL ON TABLE "public"."teacher_classes" TO "anon";
+GRANT ALL ON TABLE "public"."teacher_classes" TO "authenticated";
+GRANT ALL ON TABLE "public"."teacher_classes" TO "service_role";
+
+
+
+GRANT ALL ON SEQUENCE "public"."teacher_classes_id_seq" TO "anon";
+GRANT ALL ON SEQUENCE "public"."teacher_classes_id_seq" TO "authenticated";
+GRANT ALL ON SEQUENCE "public"."teacher_classes_id_seq" TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."transactions_all" TO "authenticated";
 GRANT ALL ON TABLE "public"."transactions_all" TO "service_role";
 
