@@ -42,16 +42,14 @@ begin
       select max(substring(s.student_id from 5)::bigint)
       from public.students s
       where s.student_id ~ ('^' || v_year::text || '[0-9]{3,}$')
-        and coalesce(s.is_deleted, false) = false
-    ), 0) + 1
+            ), 0) + 1
   ) as candidate(n)
   where not exists (
     select 1
     from public.students s
     where s.student_id = v_year::text ||
       case when length(candidate.n::text) < 3 then lpad(candidate.n::text, 3, '0') else candidate.n::text end
-      and coalesce(s.is_deleted, false) = false
-  )
+        )
   order by candidate.n
   limit 1;
 
@@ -65,8 +63,7 @@ begin
       where s.class_name = p_class_name
         and s.roll ~ '^[0-9]+$'
         and s.status = 'active'
-        and coalesce(s.is_deleted, false) = false
-    ), 0) + 1
+            ), 0) + 1
   ) as candidate(n)
   where not exists (
     select 1
@@ -74,8 +71,7 @@ begin
     where s.class_name = p_class_name
       and s.roll = candidate.n::text
       and s.status = 'active'
-      and coalesce(s.is_deleted, false) = false
-  )
+        )
   order by candidate.n
   limit 1;
 
@@ -146,16 +142,14 @@ begin
         select max(substring(s.student_id from 5)::bigint)
         from public.students s
         where s.student_id ~ ('^' || v_year::text || '[0-9]{3,}$')
-          and coalesce(s.is_deleted, false) = false
-      ), 0) + 1
+                ), 0) + 1
     ) as candidate(n)
     where not exists (
       select 1
       from public.students s
       where s.student_id = v_year::text ||
         case when length(candidate.n::text) < 3 then lpad(candidate.n::text, 3, '0') else candidate.n::text end
-        and coalesce(s.is_deleted, false) = false
-    )
+            )
     order by candidate.n
     limit 1;
 
@@ -174,8 +168,7 @@ begin
         where s.class_name = new.class_name
           and s.roll ~ '^[0-9]+$'
           and s.status = 'active'
-          and coalesce(s.is_deleted, false) = false
-      ), 0) + 1
+                ), 0) + 1
     ) as candidate(n)
     where not exists (
       select 1
