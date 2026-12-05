@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -47,6 +47,27 @@ export default function TeacherStudentForm({
   const supabase = createClient();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [numberPreview, setNumberPreview] = useState({ student_id: student?.student_id || "তৈরি হচ্ছে...", roll: student?.roll || "তৈরি হচ্ছে..." });
+
+  useEffect(() => {
+    if (student) return;
+    let cancelled = false;
+    async function loadNumbers() {
+      setNumberPreview({ student_id: "তৈরি হচ্ছে...", roll: "তৈরি হচ্ছে..." });
+      const { data, error } = await supabase.rpc("preview_student_numbers", {
+        p_class_name: form.class_name,
+        p_admission_date: form.admission_date || today(),
+      });
+      if (cancelled) return;
+      if (error || !data?.length) {
+        setNumberPreview({ student_id: "SQL চালু হলে দেখাবে", roll: "SQL চালু হলে দেখাবে" });
+        return;
+      }
+      setNumberPreview({ student_id: data[0].student_id, roll: data[0].roll });
+    }
+    loadNumbers();
+    return () => { cancelled = true; };
+  }, [student, form.class_name, form.admission_date]);
 
   const [form, setForm] = useState({
     student_id: student?.student_id || "",
@@ -80,11 +101,11 @@ export default function TeacherStudentForm({
 
     // বেতন/ছাড়/স্ট্যাটাস ইচ্ছাকৃতভাবে পাঠানো হচ্ছে না — ডাটাবেজ ট্রিগারও এগুলো আটকায়
     const payload = {
-      student_id: form.student_id.trim() || null,
+      student_id: student ? (form.student_id.trim() || null) : null,
       name: form.name.trim(),
       class_name: form.class_name,
       section: form.section.trim() || null,
-      roll: form.roll.trim() || null,
+      roll: student ? (form.roll.trim() || null) : null,
       gender: form.gender,
       guardian_name: form.guardian_name.trim() || null,
       guardian_phone: form.guardian_phone.trim() || null,
@@ -167,10 +188,10 @@ export default function TeacherStudentForm({
 
           <div className="grid grid-cols-2 gap-3">
             <Field label="রোল">
-              <input className={inputClass} value={form.roll} onChange={(e) => update("roll", e.target.value)} inputMode="numeric" />
+              <input className={`${inputClass} bg-slate-100 dark:bg-slate-700`} value={student ? form.roll : numberPreview.roll} readOnly placeholder="স্বয়ংক্রিয়" />
             </Field>
             <Field label="আইডি নম্বর">
-              <input className={inputClass} value={form.student_id} onChange={(e) => update("student_id", e.target.value)} />
+              <input className={`${inputClass} bg-slate-100 dark:bg-slate-700`} value={student ? form.student_id : numberPreview.student_id} readOnly placeholder="স্বয়ংক্রিয়" />
             </Field>
           </div>
 
