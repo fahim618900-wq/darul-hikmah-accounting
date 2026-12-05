@@ -12,6 +12,7 @@ const links = [
   { href: "/dashboard/reports", label: "Reports", roles: ["admin", "accountant", "viewer"] },
   { href: "/admin/users", label: "Users", roles: ["admin"] },
   { href: "/admin/teachers", label: "Teachers", roles: ["admin"] },
+  { href: "/admin/attendance", label: "Attendance", roles: ["admin"] },
   { href: "/admin/audit-logs", label: "Audit Logs", roles: ["admin"] },
   { href: "/admin/closed-months", label: "Closed Months", roles: ["admin"] },
   { href: "/admin/settings", label: "Settings", roles: ["admin"] },
