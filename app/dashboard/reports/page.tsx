@@ -16,7 +16,7 @@ export default async function ReportsPage() {
 
   const { data: students } = await supabase
     .from("students")
-    .select("id, student_id, name, class_name, roll, section, monthly_fee, discount, status, admission_date")
+    .select("id, student_id, name, class_name, roll, section, monthly_fee, discount, status, admission_date, photo_url")
     .eq("status", "active")
     .or("is_deleted.eq.false,is_deleted.is.null")
     .is("deleted_at", null)
