@@ -1,100 +1,76 @@
 import { requireTeacher } from "@/lib/auth";
 import {
+  EDIT_WINDOW_DAYS,
+  isValidDate,
+  shiftDate,
+  sortByRoll,
+  todayInDhaka,
   type AttendanceStatus,
-  dhakaToday,
-  isValidDateKey,
-  parseWeeklyHolidays,
 } from "@/lib/attendance";
-import TeacherAttendanceClient from "./attendance-client";
+import AttendanceClient, { type AttStudent } from "./attendance-client";
+
+export const dynamic = "force-dynamic";
 
 export default async function TeacherAttendancePage({
   searchParams,
 }: {
-  searchParams: { class?: string; date?: string; view?: string };
+  searchParams: { class?: string; date?: string };
 }) {
   const { supabase, classes } = await requireTeacher();
-  const today = dhakaToday();
 
-  const selectedClass =
-    searchParams.class && classes.includes(searchParams.class) ? searchParams.class : classes[0] || "";
-  // ভবিষ্যতের তারিখ চাইলে আজকেই দেখানো হয়
-  let date = isValidDateKey(searchParams.date) ? searchParams.date : today;
+  if (classes.length === 0) {
+    return (
+      <div className="rounded-3xl border border-amber-200 bg-amber-50 p-8 text-center dark:border-amber-800/40 dark:bg-amber-900/20">
+        <p className="font-semibold text-amber-800 dark:text-amber-300">এখনো কোনো শ্রেণি বরাদ্দ করা হয়নি</p>
+        <p className="mt-1 text-sm text-amber-700/80 dark:text-amber-400/80">
+          মাদ্রাসা কর্তৃপক্ষ শ্রেণি বরাদ্দ করলে এখানে হাজিরা তুলতে পারবেন।
+        </p>
+      </div>
+    );
+  }
+
+  const today = todayInDhaka();
+  const minDate = shiftDate(today, -EDIT_WINDOW_DAYS);
+  const cls = searchParams.class && classes.includes(searchParams.class) ? searchParams.class : classes[0];
+  let date = isValidDate(searchParams.date) ? searchParams.date : today;
   if (date > today) date = today;
 
-  const [settingsRes, holidaysRes] = await Promise.all([
+  const [studentsRes, rowsRes] = await Promise.all([
     supabase
-      .from("app_settings")
-      .select("key, value")
-      .in("key", ["attendance_weekly_holidays", "attendance_edit_days", "attendance_deadline"]),
-    supabase.from("attendance_holidays").select("holiday_date, reason"),
+      .from("students")
+      .select("id, name, roll, section")
+      .eq("class_name", cls)
+      .eq("status", "active")
+      .or("is_deleted.eq.false,is_deleted.is.null"),
+    supabase
+      .from("student_attendance")
+      .select("student_id, status, note")
+      .eq("class_name", cls)
+      .eq("attendance_date", date),
   ]);
 
-  const settings: Record<string, string | null> = {};
-  (settingsRes.data || []).forEach((r) => {
-    settings[r.key] = r.value;
-  });
-  const holidays: Record<string, string | null> = {};
-  (holidaysRes.data || []).forEach((h) => {
-    holidays[h.holiday_date] = h.reason;
-  });
-
-  const weekly = parseWeeklyHolidays(settings["attendance_weekly_holidays"]);
-  const editDays = Number(settings["attendance_edit_days"] ?? 3) || 3;
-  const deadline = settings["attendance_deadline"] || "10:00";
-
-  // শুধু বরাদ্দ করা শ্রেণি — ফ্রন্টএন্ড কোয়েরি + ডাটাবেজ RLS দুই স্তরেই সীমাবদ্ধ
-  const studentsRes = selectedClass
-    ? await supabase
-        .from("students")
-        .select("id, name, roll, class_name, guardian_name, guardian_phone")
-        .eq("class_name", selectedClass)
-        .eq("status", "active")
-        .or("is_deleted.eq.false,is_deleted.is.null")
-    : { data: [] as never[] };
-
-  const students = (studentsRes.data || []).slice().sort((a, b) => {
-    const ra = parseInt(a.roll || "", 10);
-    const rb = parseInt(b.roll || "", 10);
-    if (!Number.isNaN(ra) && !Number.isNaN(rb) && ra !== rb) return ra - rb;
-    return a.name.localeCompare(b.name, "bn");
-  });
-
-  const [recordsRes, sessionRes] = selectedClass
-    ? await Promise.all([
-        supabase
-          .from("attendance_records")
-          .select("student_id, status, note")
-          .eq("class_name", selectedClass)
-          .eq("attendance_date", date),
-        supabase
-          .from("attendance_sessions")
-          .select("taken_at, taken_by, present_count, absent_count, late_count, leave_count, total_count")
-          .eq("class_name", selectedClass)
-          .eq("attendance_date", date)
-          .maybeSingle(),
-      ])
-    : [{ data: [] }, { data: null }];
-
-  const existing: Record<number, { status: AttendanceStatus; note: string | null }> = {};
-  ((recordsRes.data || []) as { student_id: number; status: AttendanceStatus; note: string | null }[]).forEach((r) => {
-    existing[r.student_id] = { status: r.status, note: r.note };
-  });
+  const students = sortByRoll((studentsRes.data || []) as AttStudent[]);
+  const existing: Record<number, { status: AttendanceStatus; note: string }> = {};
+  for (const r of rowsRes.data || []) {
+    existing[r.student_id as number] = {
+      status: r.status as AttendanceStatus,
+      note: (r.note as string | null) || "",
+    };
+  }
+  const alreadySaved = (rowsRes.data || []).length > 0;
 
   return (
-    <TeacherAttendanceClient
-      key={`${selectedClass}|${date}`}
+    <AttendanceClient
+      key={`${cls}|${date}|${alreadySaved ? "s" : "n"}`}
       classes={classes}
-      selectedClass={selectedClass}
+      cls={cls}
       date={date}
       today={today}
+      minDate={minDate}
       students={students}
       existing={existing}
-      session={sessionRes.data ?? null}
-      weekly={weekly}
-      holidays={holidays}
-      editDays={editDays}
-      deadline={deadline}
-      initialView={searchParams.view === "month" ? "month" : "day"}
+      alreadySaved={alreadySaved}
+      loadError={studentsRes.error?.message || rowsRes.error?.message || ""}
     />
   );
 }
