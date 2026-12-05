@@ -19,6 +19,7 @@ export type TeacherStudent = {
   blood_group: string | null;
   emergency_contact: string | null;
   status: string;
+  photo_url?: string | null;
 };
 
 const BLOOD = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
@@ -101,7 +102,6 @@ export default function TeacherStudentForm({
 
     // বেতন/ছাড়/স্ট্যাটাস ইচ্ছাকৃতভাবে পাঠানো হচ্ছে না — ডাটাবেজ ট্রিগারও এগুলো আটকায়
     const payload = {
-      student_id: student ? (form.student_id.trim() || null) : null,
       name: form.name.trim(),
       class_name: form.class_name,
       section: form.section.trim() || null,
@@ -188,7 +188,7 @@ export default function TeacherStudentForm({
 
           <div className="grid grid-cols-2 gap-3">
             <Field label="রোল">
-              <input className={`${inputClass} bg-slate-100 dark:bg-slate-700`} value={student ? form.roll : numberPreview.roll} readOnly placeholder="স্বয়ংক্রিয়" />
+              <input className={`${inputClass} ${student ? "" : "bg-slate-100 dark:bg-slate-700"}`} value={student ? form.roll : numberPreview.roll} onChange={(e) => student && update("roll", e.target.value)} readOnly={!student} placeholder="স্বয়ংক্রিয়" />
             </Field>
             <Field label="আইডি নম্বর">
               <input className={`${inputClass} bg-slate-100 dark:bg-slate-700`} value={student ? form.student_id : numberPreview.student_id} readOnly placeholder="স্বয়ংক্রিয়" />
