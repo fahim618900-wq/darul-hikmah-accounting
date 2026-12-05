@@ -305,7 +305,8 @@ export default function StudentList({
                       </div>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13px] font-bold text-slate-900 dark:text-white">{s.name}</span>
-                        <span className="mt-0.5 block truncate text-[10px] text-slate-500 dark:text-slate-400">ID: {s.student_id || "—"}</span>
+                        <span className="mt-0.5 block truncate text-[10px] text-slate-500 dark:text-slate-400">শ্রেণি: {s.class_name} · রোল: {s.roll || "—"}</span>
+                        <span className="block truncate text-[10px] text-slate-500 dark:text-slate-400">আইডি: {s.student_id || "—"}</span>
                         {isH && <span className="mt-0.5 inline-flex rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">{highlight === "new" ? "New" : "Discount"}</span>}
                       </span>
                     </Link>
@@ -392,9 +393,10 @@ export default function StudentList({
                                 </span>
                               )}
                             </div>
-                            <Link href={`/dashboard/students/${s.id}`} className="text-slate-900 dark:text-white hover:text-brand-600 transition">
-                              {s.name}
-                            </Link>
+                            <div className="min-w-0">
+                              <Link href={`/dashboard/students/${s.id}`} className="text-slate-900 dark:text-white hover:text-brand-600 transition">{s.name}</Link>
+                              <div className="mt-0.5 text-[10px] font-normal text-slate-500 dark:text-slate-400">শ্রেণি: {s.class_name}{s.section ? ` · ${s.section}` : ""} · রোল: {s.roll || "—"} · আইডি: {s.student_id || "—"}</div>
+                            </div>
                             {isH && (
                               <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-yellow-200 text-yellow-800">
                                 {highlight === "new" ? "Add New" : "Discount"}
