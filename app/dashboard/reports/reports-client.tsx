@@ -313,6 +313,7 @@ export default function ReportsClient({
             payments={payments}
             classes={classes}
             preparedBy={preparedBy}
+            search=""
           />
         )}
 
