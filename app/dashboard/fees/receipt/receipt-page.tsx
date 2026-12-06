@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { numberToBanglaWords, toBanglaDigits, formatDateBangla } from "@/lib/number-to-bangla-words";
-import { SEAL_SVG } from "./seal";
 
 type Payment = {
   id: number;
@@ -122,7 +121,6 @@ export default function ReceiptPage({
     : dueFrom.month === dueTo.month && dueFrom.year === dueTo.year
       ? `মাস: ${period(dueTo)}`
       : `${period(dueFrom)} থেকে ${period(dueTo)} পর্যন্ত`;
-  const seal = SEAL_SVG.replace("__DATE__", formatDateBangla(payment.payment_date));
   const amountWords = numberToBanglaWords(Number(payment.amount || 0));
   const date = new Date(payment.payment_date);
   const dayName = ["রবিবার", "সোমবার", "মঙ্গলবার", "বুধবার", "বৃহস্পতিবার", "শুক্রবার", "শনিবার"][date.getDay()];
@@ -217,7 +215,6 @@ export default function ReceiptPage({
 
               <div className="dr-words-row">
                 <div className="dr-words"><small>কথায়</small><b>{amountWords}</b></div>
-                <div className="dr-seal" dangerouslySetInnerHTML={{ __html: seal }} />
               </div>
               <div className="dr-sign">
                 <div>শিক্ষার্থী / অভিভাবকের স্বাক্ষর</div>
@@ -284,8 +281,6 @@ const RECEIPT_CSS = `
 .dr-words-row{display:flex;align-items:center;gap:4mm;margin-top:2.4mm}
 .dr-sheet .dr-words{flex:1;border-left:1.2mm solid #000;padding:.6mm 3mm;font-size:9.2pt;background:#f1f1f1}
 .dr-words small{font-size:7.2pt;display:block}
-.dr-seal{width:38mm;height:38mm;flex:none;transform:rotate(-8deg)}
-.dr-seal svg{display:block;width:100%;height:100%}
 .dr-sheet .dr-sign{display:grid;grid-template-columns:repeat(3,1fr);gap:5mm;margin-top:6mm;text-align:center;font-size:7.6pt}
 .dr-sheet .dr-sign>div{border-top:.3mm solid #000;padding-top:1mm;line-height:1.35}
 .dr-sign span{font-size:7pt;word-break:break-all}
