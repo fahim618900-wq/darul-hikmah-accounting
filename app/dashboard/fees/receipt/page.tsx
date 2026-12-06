@@ -5,7 +5,7 @@ import ReceiptPage from "./receipt-page";
 export default async function ReceiptMainPage({
   searchParams,
 }: {
-  searchParams: { id?: string };
+  searchParams: { id?: string; print?: string };
 }) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -41,6 +41,7 @@ export default async function ReceiptMainPage({
       student={student}
       userName={profile?.full_name || user.email || ""}
       monthPaidTotal={monthPaidTotal}
+      autoPrint={searchParams.print === "1"}
     />
   );
 }
