@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { ResponsiveContainer, BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ComposedChart } from "recharts";
 import {
   isFeePaymentForMonth,
   isFeePaymentForPeriodRange,
@@ -76,11 +75,13 @@ export default function FeesReport({
   payments,
   classes,
   preparedBy,
+  search,
 }: {
   students: Student[];
   payments: Payment[];
   classes: string[];
   preparedBy: string;
+  search: string;
 }) {
   const now = new Date();
   const [filterMode, setFilterMode] = useState<FilterMode>("month");
@@ -90,7 +91,6 @@ export default function FeesReport({
   const [toDate, setToDate] = useState(lastOfMonthISO());
   const [classFilter, setClassFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "paid" | "unpaid" | "partial">("all");
-  const [search, setSearch] = useState("");
 
   // ফিল্টার করা পেমেন্ট
   const filteredPayments = useMemo(() => {
@@ -159,39 +159,6 @@ export default function FeesReport({
   const totalPaid = filtered.reduce((s, r) => s + r.paid, 0);
   const totalDue = filtered.reduce((s, r) => s + r.due, 0);
 
-  // গ্রাফের সব হিসাব মূল রিপোর্টের একই financial helper ও payment data থেকে তৈরি
-  const monthlyChartData = useMemo(() => {
-    return MONTHS.map((name, index) => {
-      const m = index + 1;
-      const monthPayments = payments.filter((p) => p.month === m && p.year === year);
-      const paymentIndex = buildPaymentIndex(monthPayments);
-      const period = [{ month: m, year }];
-      const totals = students.reduce((acc, student) => {
-        const summary = summarizeStudentFees(student, period, paymentIndex);
-        acc.payable += summary.payable;
-        acc.due += summary.due;
-        return acc;
-      }, { payable: 0, due: 0 });
-      const paid = monthPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
-      return { month: name.slice(0, 3), প্রাপ্য: totals.payable, আদায়: paid, বকেয়া: totals.due };
-    });
-  }, [students, payments, year]);
-
-  const histogramData = useMemo(() => {
-    const buckets = [
-      { range: "০", min: 0, max: 0 },
-      { range: "১–৫০০", min: 1, max: 500 },
-      { range: "৫০১–১০০০", min: 501, max: 1000 },
-      { range: "১০০১–২০০০", min: 1001, max: 2000 },
-      { range: "২০০১–৩০০০", min: 2001, max: 3000 },
-      { range: "৩০০১+", min: 3001, max: Infinity },
-    ];
-    return buckets.map((bucket) => ({
-      range: bucket.range,
-      গণসংখ্যা: filtered.filter((row) => bucket.max === 0 ? row.due === 0 : row.due >= bucket.min && row.due <= bucket.max).length,
-    }));
-  }, [filtered]);
-
   const classChartData = useMemo(() => {
     const grouped = new Map<string, { শ্রেণি: string; প্রাপ্য: number; আদায়: number; বকেয়া: number; শিক্ষার্থী: number }>();
     filtered.forEach((row) => {
@@ -205,9 +172,6 @@ export default function FeesReport({
     });
     return Array.from(grouped.values()).sort((a, b) => a.শ্রেণি.localeCompare(b.শ্রেণি, "bn"));
   }, [filtered]);
-
-  const formatChartValue = (value: number) => "৳" + toBangla(Math.round(value).toLocaleString("en-US"));
-  const chartTooltipStyle = { borderRadius: 10, border: "1px solid #e2e8f0", fontSize: 12 };
 
   const statusText =
     statusFilter === "all" ? "All" :
@@ -228,33 +192,15 @@ export default function FeesReport({
 
   function handleDownloadHtml() {
     const printContent = document.querySelector(".fees-report-print");
-    const chartContent = document.querySelector(".fees-report-charts");
     if (!printContent) return;
     const clone = printContent.cloneNode(true) as HTMLElement;
     clone.classList.remove("hidden", "print:block");
-    if (chartContent) {
-      const chartClone = chartContent.cloneNode(true) as HTMLElement;
-      chartClone.querySelectorAll(".recharts-responsive-container").forEach((node) => {
-        (node as HTMLElement).style.width = "100%";
-      });
-      clone.insertBefore(chartClone, clone.firstChild);
-    }
     const styles = `
       @page{size:A4 landscape;margin:7mm}
       *{box-sizing:border-box}
       html,body{margin:0;padding:0;background:#fff;color:#172033;font-family:"Kalpurush","Inter","Noto Sans Bengali",Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
       body{padding:0;font-size:11px;line-height:1.4}
       h1,h2,h3,p{margin-top:0}
-      .fees-report-charts{display:block!important;width:100%;margin:0 0 7mm!important}
-      .fees-report-charts>div:first-child{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px!important;margin-bottom:7px}
-      .fees-report-charts>div:first-child>div{padding:8px!important;border:1px solid #d8e0e8;border-radius:7px;background:#f8fafc}
-      .fees-report-charts .grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important}
-      .fees-report-charts .rounded-2xl{padding:8px!important;border:1px solid #d8e0e8;border-radius:7px;background:#fff;break-inside:avoid}
-      .fees-report-charts h3{font-size:12px;font-weight:700;margin:0 0 3px}
-      .fees-report-charts p{font-size:9px;margin:0 0 4px;color:#526174}
-      .fees-report-charts .print-chart{height:155px!important;min-height:155px!important}
-      .fees-report-charts .recharts-responsive-container{width:100%!important;height:100%!important}
-      .fees-report-charts svg{max-width:100%;overflow:visible}
       .fees-report-print{display:block!important;visibility:visible!important;width:100%;margin:0;padding:0}
       .fees-report-header{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:2px solid #176b63;padding:0 0 6px;margin:0 0 7px}
       .fees-report-header h1{font-size:19px;line-height:1.2;font-weight:700;color:#125e57;margin:0 0 3px}
@@ -287,7 +233,7 @@ export default function FeesReport({
       .fees-report-table tfoot td{background:#eaf1f0;font-weight:700;color:#172b29}
       .fees-report-signatures{display:flex;justify-content:space-around;gap:20px;margin:11mm 0 0;font-size:9px}
       .fees-report-signatures span{min-width:38mm;text-align:center;border-top:1px solid #526174;padding-top:4px}
-      @media print{body{padding:0}.fees-report-charts{break-inside:auto}.fees-report-table{page-break-inside:auto}}
+      @media print{body{padding:0}.fees-report-table{page-break-inside:auto}}
     `;
     const html = `<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>বেতন আদায় রিপোর্ট</title><link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+Bengali:wght@300;400;500;600;700&display=swap" rel="stylesheet"><link href="https://fonts.maateen.me/kalpurush/font.css" rel="stylesheet"><style>${styles}</style></head><body>${clone.innerHTML}</body></html>`;
     const blob = new Blob([html], { type: "text/html;charset=utf-8" });
@@ -397,13 +343,6 @@ export default function FeesReport({
             <option value="unpaid">Unpaid</option>
             <option value="partial">Partial</option>
           </select>
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="নাম / আইডি / রোল / রসিদ"
-            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none col-span-2 sm:col-span-1"
-          />
         </div>
 
         <div className="flex flex-wrap gap-3 items-center pt-3 border-t border-slate-100 dark:border-slate-800">
@@ -435,82 +374,13 @@ export default function FeesReport({
         </div>
       </div>
 
-      {/* ============ গ্রাফ ও পরিসংখ্যান ============ */}
-      <section className="mb-4 space-y-4 print:break-inside-avoid fees-report-charts">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
-            <p className="text-[11px] text-slate-500">মোট প্রাপ্য</p><p className="mt-1 text-lg font-bold text-slate-800 dark:text-white">{formatChartValue(totalPayable)}</p>
-          </div>
-          <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
-            <p className="text-[11px] text-slate-500">মোট আদায়</p><p className="mt-1 text-lg font-bold text-emerald-600">{formatChartValue(totalPaid)}</p>
-          </div>
-          <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
-            <p className="text-[11px] text-slate-500">মোট বকেয়া</p><p className="mt-1 text-lg font-bold text-rose-600">{formatChartValue(totalDue)}</p>
-          </div>
-          <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
-            <p className="text-[11px] text-slate-500">অবশিষ্ট (প্রাপ্য − আদায়)</p><p className="mt-1 text-lg font-bold text-amber-600">{formatChartValue(totalPayable - totalPaid)}</p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 sm:p-4">
-            <div className="mb-3"><h3 className="text-sm font-bold text-slate-800 dark:text-white">মাসভিত্তিক আয় ও বকেয়া</h3><p className="text-[11px] text-slate-500">বছর {toBangla(year)} · বেতন আদায়ের মূল হিসাব অনুযায়ী</p></div>
-            <div className="h-64 sm:h-72 print-chart">
-              <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={monthlyChartData} margin={{ top: 8, right: 8, left: 0, bottom: 4 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="month" tick={{ fontSize: 10 }} />
-                  <YAxis tick={{ fontSize: 10 }} tickFormatter={(v) => toBangla(v)} />
-                  <Tooltip formatter={(v: number) => formatChartValue(v)} contentStyle={chartTooltipStyle} />
-                  <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Bar dataKey="আদায়" fill="#10b981" radius={[4,4,0,0]} />
-                  <Bar dataKey="বকেয়া" fill="#f97316" radius={[4,4,0,0]} />
-                  <Line type="monotone" dataKey="প্রাপ্য" stroke="#2563eb" strokeWidth={2} dot={{ r: 3 }} />
-                </ComposedChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 sm:p-4">
-            <div className="mb-3"><h3 className="text-sm font-bold text-slate-800 dark:text-white">বকেয়ার আয়তলেখ ও গণসংখ্যা বহুভুজ</h3><p className="text-[11px] text-slate-500">বর্তমান ফিল্টারে থাকা শিক্ষার্থীদের বকেয়ার শ্রেণিবিন্যাস</p></div>
-            <div className="h-64 sm:h-72 print-chart">
-              <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={histogramData} margin={{ top: 8, right: 8, left: 0, bottom: 4 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="range" tick={{ fontSize: 9 }} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
-                  <Tooltip contentStyle={chartTooltipStyle} />
-                  <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Bar dataKey="গণসংখ্যা" fill="#6366f1" radius={[4,4,0,0]} />
-                  <Line type="monotone" dataKey="গণসংখ্যা" stroke="#f59e0b" strokeWidth={2} dot={{ r: 4 }} />
-                </ComposedChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 sm:p-4">
-          <div className="mb-3"><h3 className="text-sm font-bold text-slate-800 dark:text-white">শ্রেণিভিত্তিক রিপোর্ট বিশ্লেষণ</h3><p className="text-[11px] text-slate-500">শিক্ষার্থী, প্রাপ্য, আদায় ও বকেয়া · বর্তমান ফিল্টার অনুসারে</p></div>
-          <div className="h-64 sm:h-72 print-chart">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={classChartData} margin={{ top: 8, right: 8, left: 0, bottom: 4 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="শ্রেণি" tick={{ fontSize: 10 }} />
-                <YAxis tick={{ fontSize: 10 }} tickFormatter={(v) => toBangla(v)} />
-                <Tooltip formatter={(v: number) => formatChartValue(v)} contentStyle={chartTooltipStyle} />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="প্রাপ্য" fill="#3b82f6" radius={[4,4,0,0]} />
-                <Bar dataKey="আদায়" fill="#10b981" radius={[4,4,0,0]} />
-                <Bar dataKey="বকেয়া" fill="#ef4444" radius={[4,4,0,0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full text-xs min-w-[520px]">
-              <thead><tr className="border-b border-slate-200 dark:border-slate-700 text-slate-500"><th className="py-2 text-left">শ্রেণি</th><th className="py-2 text-right">শিক্ষার্থী</th><th className="py-2 text-right">প্রাপ্য</th><th className="py-2 text-right">আদায়</th><th className="py-2 text-right">বকেয়া</th></tr></thead>
-              <tbody>{classChartData.map((item) => <tr key={item.শ্রেণি} className="border-b border-slate-100 dark:border-slate-800"><td className="py-2">{item.শ্রেণি}</td><td className="py-2 text-right">{toBangla(item.শিক্ষার্থী)}</td><td className="py-2 text-right">{formatChartValue(item.প্রাপ্য)}</td><td className="py-2 text-right text-emerald-600">{formatChartValue(item.আদায়)}</td><td className="py-2 text-right text-rose-600">{formatChartValue(item.বকেয়া)}</td></tr>)}</tbody>
-            </table>
-          </div>
+      <section className="mb-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <h3 className="mb-3 text-sm font-bold text-slate-800 dark:text-white">শ্রেণিভিত্তিক সারসংক্ষেপ</h3>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[520px] text-xs">
+            <thead><tr className="border-b border-slate-200 text-slate-500 dark:border-slate-700"><th className="py-2 text-left">শ্রেণি</th><th className="py-2 text-right">শিক্ষার্থী</th><th className="py-2 text-right">প্রাপ্য</th><th className="py-2 text-right">আদায়</th><th className="py-2 text-right">বকেয়া</th></tr></thead>
+            <tbody>{classChartData.map((item) => <tr key={item.শ্রেণি} className="border-b border-slate-100 dark:border-slate-800"><td className="py-2">{item.শ্রেণি}</td><td className="py-2 text-right">{toBangla(item.শিক্ষার্থী)}</td><td className="py-2 text-right">৳{toBangla(Math.round(item.প্রাপ্য))}</td><td className="py-2 text-right text-emerald-600">৳{toBangla(Math.round(item.আদায়))}</td><td className="py-2 text-right text-rose-600">৳{toBangla(Math.round(item.বকেয়া))}</td></tr>)}</tbody>
+          </table>
         </div>
       </section>
 
