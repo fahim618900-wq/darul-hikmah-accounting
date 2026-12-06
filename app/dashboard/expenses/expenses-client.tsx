@@ -139,14 +139,14 @@ export default function ExpensesClient({
     setLoading(true);
     setError("");
 
-    const { error } = await supabase.from("expenses").insert({
+    const { data: created, error } = await supabase.from("expenses").insert({
       category_id: form.category_id,
       amount: Number(form.amount),
       entry_date: form.entry_date,
       payment_method: form.payment_method,
       voucher_no: form.voucher_no || null,
       description: form.description || null,
-    });
+    }).select("id, amount, entry_date, payment_method, voucher_no, description, expense_categories(name)").single();
 
     if (error) {
       setError(error.message);
@@ -154,6 +154,13 @@ export default function ExpensesClient({
       return;
     }
 
+    if (created) {
+      const row: any = created;
+      setExpenses((prev) => [
+        { ...row, expense_categories: Array.isArray(row.expense_categories) ? row.expense_categories[0] ?? null : row.expense_categories },
+        ...prev,
+      ]);
+    }
     setLoading(false);
     setShowForm(false);
     setForm({
@@ -165,7 +172,6 @@ export default function ExpensesClient({
       description: "",
     });
     router.refresh();
-    window.location.reload();
   }
 
   async function handleDelete(id: number) {
