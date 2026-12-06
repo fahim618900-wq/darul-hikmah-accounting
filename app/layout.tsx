@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import PwaRegister from "./pwa-register";
+import SuccessGlow from "./components/success-glow";
 
 export const metadata: Metadata = {
   title: "দারুল হিকমাহ মডেল মাদ্রাসা - হিসাব ব্যবস্থাপনা",
@@ -39,6 +40,7 @@ export default function RootLayout({
     <html lang="bn">
       <body>
         {children}
+        <SuccessGlow />
         <PwaRegister />
       </body>
     </html>
