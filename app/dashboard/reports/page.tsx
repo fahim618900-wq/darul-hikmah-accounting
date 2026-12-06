@@ -23,6 +23,12 @@ export default async function ReportsPage() {
     .order("class_name")
     .order("roll");
 
+  const { data: allStudents } = await supabase
+    .from("students")
+    .select("id, student_id, name, class_name, roll, section, guardian_name, guardian_phone, address, monthly_fee, discount, status, admission_date")
+    .or("is_deleted.eq.false,is_deleted.is.null")
+    .is("deleted_at", null);
+
   const { data: incomeCategories } = await supabase
     .from("income_categories")
     .select("id, name")
@@ -71,6 +77,7 @@ export default async function ReportsPage() {
         events={events || []}
         eventFees={eventFees || []}
         eventPayments={eventPayments || []}
+        allStudents={allStudents || []}
       />
     </main>
   );
