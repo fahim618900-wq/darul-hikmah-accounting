@@ -20,6 +20,16 @@ export default async function ReceiptMainPage({
     .single();
   if (!payment) redirect("/dashboard/fees");
 
+  const { data: receiptRows } = payment.receipt_no
+    ? await supabase.from("fee_payments").select("*")
+        .eq("student_id", payment.student_id)
+        .eq("receipt_no", payment.receipt_no)
+        .or("is_deleted.eq.false,is_deleted.is.null")
+        .is("deleted_at", null)
+        .order("year", { ascending: true }).order("month", { ascending: true }).order("id", { ascending: true })
+    : { data: [payment] };
+  const receiptPayments = receiptRows?.length ? receiptRows : [payment];
+
   const [{ data: student }, { data: profile }, { data: allPayments, error: paymentsError }] = await Promise.all([
     supabase.from("students").select("*").eq("id", payment.student_id).single(),
     supabase.from("profiles").select("full_name").eq("id", user.id).single(),
@@ -56,6 +66,7 @@ export default async function ReceiptMainPage({
   return (
     <ReceiptPage
       payment={payment}
+      receiptPayments={receiptPayments}
       student={student}
       userName={profile?.full_name || user.email || ""}
       monthPaidTotal={monthPaidTotal}
