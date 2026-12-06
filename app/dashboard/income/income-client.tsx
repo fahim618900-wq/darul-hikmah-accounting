@@ -137,14 +137,14 @@ export default function IncomeClient({
     setLoading(true);
     setError("");
 
-    const { error } = await supabase.from("incomes").insert({
+    const { data: created, error } = await supabase.from("incomes").insert({
       category_id: form.category_id,
       amount: Number(form.amount),
       entry_date: form.entry_date,
       payment_method: form.payment_method,
       receipt_no: form.receipt_no || null,
       description: form.description || null,
-    });
+    }).select("id, amount, entry_date, payment_method, receipt_no, description, income_categories(name)").single();
 
     if (error) {
       setError(error.message);
@@ -152,6 +152,13 @@ export default function IncomeClient({
       return;
     }
 
+    if (created) {
+      const row: any = created;
+      setIncomes((prev) => [
+        { ...row, income_categories: Array.isArray(row.income_categories) ? row.income_categories[0] ?? null : row.income_categories },
+        ...prev,
+      ]);
+    }
     setLoading(false);
     setShowForm(false);
     setForm({
@@ -163,7 +170,6 @@ export default function IncomeClient({
       description: "",
     });
     router.refresh();
-    window.location.reload();
   }
 
   async function handleDelete(id: number) {
