@@ -40,8 +40,10 @@ const MONTHS = [
 
 export default function ReceiptPage({
   payment,
+  receiptPayments,
   student,
   userName,
+  monthTotals,
   monthPaidTotal,
   totalDue,
   dueFrom,
@@ -49,7 +51,9 @@ export default function ReceiptPage({
   autoPrint = false,
 }: {
   payment: Payment;
+  receiptPayments: Payment[];
   student: Student;
+  monthTotals: { month: number; year: number; amount: number }[];
   userName: string;
   monthPaidTotal: number;
   totalDue: number | null;
@@ -111,6 +115,8 @@ export default function ReceiptPage({
     card: "কার্ড",
   };
   const paymentMethod = methodLabels[payment.payment_method] || "অন্যান্য";
+  const receiptTotal = receiptPayments.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  const receiptNotes = Array.from(new Set(receiptPayments.map((item) => item.note).filter(Boolean)));
   const monthlyFee = Number(student.monthly_fee || 0);
   const discount = Number(student.discount || 0);
   const netFee = Math.max(0, monthlyFee - discount);
@@ -121,7 +127,7 @@ export default function ReceiptPage({
     : dueFrom.month === dueTo.month && dueFrom.year === dueTo.year
       ? `মাস: ${period(dueTo)}`
       : `${period(dueFrom)} থেকে ${period(dueTo)} পর্যন্ত`;
-  const amountWords = numberToBanglaWords(Number(payment.amount || 0));
+  const amountWords = numberToBanglaWords(receiptTotal);
   const date = new Date(payment.payment_date);
   const dayName = ["রবিবার", "সোমবার", "মঙ্গলবার", "বুধবার", "বৃহস্পতিবার", "শুক্রবার", "শনিবার"][date.getDay()];
   const monthLabel = `${MONTHS[payment.month - 1]} ${toBanglaDigits(payment.year)}`;
@@ -186,7 +192,7 @@ export default function ReceiptPage({
 
               <div className="dr-sum">
                 <div className="dr-tab">ফি ও পেমেন্টের বিবরণ</div>
-                <div className="dr-cell"><small>এই রসিদে মোট জমা</small><div className="dr-big"><span>৳</span>{toBanglaDigits(payment.amount)}</div></div>
+                <div className="dr-cell"><small>এই রসিদে মোট জমা</small><div className="dr-big"><span>৳</span>{toBanglaDigits(receiptTotal)}</div></div>
                 <div className="dr-cell"><small>পেমেন্টের মাধ্যম</small><span className="dr-pill">{paymentMethod}</span><small>রসিদ নম্বর:<br /><b>{payment.receipt_no || "—"}</b></small></div>
                 <div className="dr-cell dr-blk">
                   <small>মোট অবশিষ্ট (বকেয়া)</small>
@@ -198,18 +204,24 @@ export default function ReceiptPage({
               <table className="dr-table">
                 <thead><tr><th>মাস</th><th>মাসিক<br />বেতন</th><th>বিশেষ<br />ছাড়</th><th>ছাড়ের পর<br />প্রাপ্য</th><th>এই রসিদে<br />জমা</th><th>মাসে মোট<br />জমা</th><th>অবশিষ্ট<br />(বকেয়া)</th></tr></thead>
                 <tbody>
-                  <tr>
-                    <td>{monthLabel}</td>
-                    <td>{toBanglaDigits(monthlyFee)}</td>
-                    <td>{discount ? "− " : ""}{toBanglaDigits(discount)}</td>
-                    <td>{toBanglaDigits(netFee)}</td>
-                    <td className="dr-hl">{toBanglaDigits(payment.amount)}</td>
-                    <td>{toBanglaDigits(monthPaidTotal)}</td>
-                    <td>{toBanglaDigits(monthDue)}</td>
-                  </tr>
+                  {receiptPayments.map((item) => {
+                    const paidForMonth = monthTotals.find((entry) => entry.month === item.month && entry.year === item.year)?.amount ?? Number(item.amount);
+                    const dueForMonth = Math.max(0, netFee - paidForMonth);
+                    return (
+                      <tr key={item.id}>
+                        <td>{period({ month: item.month, year: item.year })}</td>
+                        <td>{toBanglaDigits(monthlyFee)}</td>
+                        <td>{discount ? "− " : ""}{toBanglaDigits(discount)}</td>
+                        <td>{toBanglaDigits(netFee)}</td>
+                        <td className="dr-hl">{toBanglaDigits(item.amount)}</td>
+                        <td>{toBanglaDigits(paidForMonth)}</td>
+                        <td>{toBanglaDigits(dueForMonth)}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
-              {payment.note && <div className="dr-note">মন্তব্য: {payment.note}</div>}
+              {receiptNotes.length > 0 && <div className="dr-note">মন্তব্য: {receiptNotes.join(" · ")}</div>}
 
               <div className="dr-spacer" />
 
