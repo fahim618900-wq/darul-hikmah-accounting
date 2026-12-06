@@ -70,6 +70,7 @@ export default async function ReceiptMainPage({
       student={student}
       userName={profile?.full_name || user.email || ""}
       monthPaidTotal={monthPaidTotal}
+      monthTotals={Array.from(paidByMonth.entries()).map(([key, amount]) => ({ year: Math.floor(key / 12), month: (key % 12) + 1, amount }))}
       totalDue={totalDue}
       dueFrom={admission}
       dueTo={toPeriod(to)}
