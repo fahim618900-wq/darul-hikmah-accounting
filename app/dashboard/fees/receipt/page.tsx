@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import ReceiptPage from "./receipt-page";
+import { admissionPeriod, netMonthlyFee } from "@/lib/financial";
 
 export default async function ReceiptMainPage({
   searchParams,
@@ -19,21 +20,38 @@ export default async function ReceiptMainPage({
     .single();
   if (!payment) redirect("/dashboard/fees");
 
-  const [{ data: student }, { data: profile }, { data: monthPayments }] = await Promise.all([
+  const [{ data: student }, { data: profile }, { data: allPayments, error: paymentsError }] = await Promise.all([
     supabase.from("students").select("*").eq("id", payment.student_id).single(),
     supabase.from("profiles").select("full_name").eq("id", user.id).single(),
-    supabase.from("fee_payments").select("amount")
+    supabase.from("fee_payments").select("amount, month, year")
       .eq("student_id", payment.student_id)
-      .eq("month", payment.month)
-      .eq("year", payment.year)
       .or("is_deleted.eq.false,is_deleted.is.null")
       .is("deleted_at", null),
   ]);
 
   if (!student) redirect("/dashboard/fees");
-  const monthPaidTotal = (monthPayments || []).reduce(
-    (sum, item) => sum + Number(item.amount || 0), 0
-  );
+  const payments = allPayments || [];
+  const index = (year: number, month: number) => year * 12 + month - 1;
+  const paidByMonth = new Map<number, number>();
+  for (const item of payments) {
+    const key = index(item.year, item.month);
+    paidByMonth.set(key, (paidByMonth.get(key) || 0) + Number(item.amount || 0));
+  }
+  const monthPaidTotal = paidByMonth.get(index(payment.year, payment.month)) || 0;
+
+  // মোট বকেয়া: ভর্তির মাস থেকে চলতি মাস (বাংলাদেশ সময়) পর্যন্ত, প্রতি মাস আলাদা করে
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date());
+  const to = index(Number(today.slice(0, 4)), Number(today.slice(5, 7)));
+  const admission = admissionPeriod(student.admission_date);
+  let totalDue: number | null = null;
+  if (admission && !paymentsError) {
+    const netFee = netMonthlyFee(student);
+    totalDue = 0;
+    for (let i = index(admission.year, admission.month); i <= to; i++) {
+      totalDue += Math.max(0, netFee - (paidByMonth.get(i) || 0));
+    }
+  }
+  const toPeriod = (i: number) => ({ year: Math.floor(i / 12), month: (i % 12) + 1 });
 
   return (
     <ReceiptPage
@@ -41,6 +59,9 @@ export default async function ReceiptMainPage({
       student={student}
       userName={profile?.full_name || user.email || ""}
       monthPaidTotal={monthPaidTotal}
+      totalDue={totalDue}
+      dueFrom={admission}
+      dueTo={toPeriod(to)}
       autoPrint={searchParams.print === "1"}
     />
   );

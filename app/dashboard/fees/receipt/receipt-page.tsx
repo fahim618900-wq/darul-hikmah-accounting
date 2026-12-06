@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { numberToBanglaWords, toBanglaDigits, formatDateBangla } from "@/lib/number-to-bangla-words";
+import { SEAL_SVG } from "./seal";
 
 type Payment = {
   id: number;
@@ -43,16 +44,41 @@ export default function ReceiptPage({
   student,
   userName,
   monthPaidTotal,
+  totalDue,
+  dueFrom,
+  dueTo,
   autoPrint = false,
 }: {
   payment: Payment;
   student: Student;
   userName: string;
   monthPaidTotal: number;
+  totalDue: number | null;
+  dueFrom: { month: number; year: number } | null;
+  dueTo: { month: number; year: number };
   autoPrint?: boolean;
 }) {
   const [preparedBy, setPreparedBy] = useState(userName);
   const [zoom, setZoom] = useState(1);
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  // লেখা বেশি হলে একটু ছোট করে A5-এর ভেতরেই রাখি
+  useEffect(() => {
+    const shrink = () => {
+      const el = contentRef.current;
+      if (!el) return;
+      let k = 1;
+      el.style.setProperty("--k", "1");
+      while (el.scrollHeight > el.clientHeight + 1 && k > 0.6) {
+        k -= 0.02;
+        el.style.setProperty("--k", k.toFixed(2));
+      }
+    };
+    shrink();
+    document.fonts?.ready.then(shrink);
+    window.addEventListener("beforeprint", shrink);
+    return () => window.removeEventListener("beforeprint", shrink);
+  });
 
   // পেমেন্টের পর সরাসরি আসলে প্রিন্ট ডায়ালগ নিজে থেকেই খুলবে
   useEffect(() => {
@@ -90,6 +116,13 @@ export default function ReceiptPage({
   const discount = Number(student.discount || 0);
   const netFee = Math.max(0, monthlyFee - discount);
   const monthDue = Math.max(0, netFee - Number(monthPaidTotal || 0));
+  const period = (p: { month: number; year: number }) => `${MONTHS[p.month - 1]} ${toBanglaDigits(p.year)}`;
+  const dueRange = !dueFrom
+    ? "ভর্তির তারিখ দেওয়া নেই"
+    : dueFrom.month === dueTo.month && dueFrom.year === dueTo.year
+      ? `মাস: ${period(dueTo)}`
+      : `${period(dueFrom)} থেকে ${period(dueTo)} পর্যন্ত`;
+  const seal = SEAL_SVG.replace("__DATE__", formatDateBangla(payment.payment_date));
   const amountWords = numberToBanglaWords(Number(payment.amount || 0));
   const date = new Date(payment.payment_date);
   const dayName = ["রবিবার", "সোমবার", "মঙ্গলবার", "বুধবার", "বৃহস্পতিবার", "শুক্রবার", "শনিবার"][date.getDay()];
@@ -117,158 +150,152 @@ export default function ReceiptPage({
         </div>
       </div>
 
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@400;600;800&display=swap" />
       <div className="receipt-screen-wrap" style={{ zoom }}>
-        <article className="receipt-a5">
-          <div className="rc-box">
-            <table className="rc-t rc-head">
-              <tbody>
-                <tr>
-                  <td className="rc-logo">
-                    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
-                      <path d="M5 20 24 6l19 14v21H5V20Z" stroke="#000" strokeWidth="2.4" strokeLinejoin="round"/>
-                      <path d="M18 41V25h12v16M12 20h24" stroke="#000" strokeWidth="2.4" strokeLinecap="round"/>
-                    </svg>
-                  </td>
-                  <td className="rc-school">
-                    <div className="rc-en">DARUL HIKMAH MODEL MADRASA</div>
-                    <h1>দারুল হিকমাহ মডেল মাদ্রাসা</h1>
-                    <p>হালুয়াঘাট রোড, ইসলামী ব্যাংকের বিপরীত পার্শ্বে, ফুলপুর, ময়মনসিংহ</p>
-                    <p>মোবাইল: ০১৯৭০-৫১৭৫৬৬ · ০১৭২৫-৭৬৬০৯২</p>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+        <article className="dr-sheet">
+          <div className="dr-frame"><div className="dr-inner">
+            <i className="dr-corner dr-c1" /><i className="dr-corner dr-c2" /><i className="dr-corner dr-c3" /><i className="dr-corner dr-c4" />
+            <img className="dr-wm" src="/receipt/watermark.png" alt="" />
+            <div className="dr-content" ref={contentRef}>
+              <div className="dr-head">
+                <img className="dr-logo" src="/receipt/logo.png" alt="" />
+                <div className="dr-ht">
+                  <div className="dr-en">DARUL HIKMAH MODEL MADRASA</div>
+                  <div className="dr-bn">দারুল হিকমাহ মডেল মাদ্রাসা</div>
+                  <div className="dr-addr">হালুয়াঘাট রোড, ইসলামী ব্যাংকের বিপরীত পার্শ্বে, ফুলপুর, ময়মনসিংহ<br />মোবাইল: ০১৯৭০-৫১৭৫৬৬ · ০১৭২৫-৭৬৬০৯২</div>
+                </div>
+                <div className="dr-logo" />
+              </div>
 
-            <table className="rc-t rc-title">
-              <tbody>
-                <tr>
-                  <td>পেমেন্ট রসিদ<small>শিক্ষার্থী ফি জমার প্রমাণপত্র</small></td>
-                </tr>
-              </tbody>
-            </table>
+              <div className="dr-ribbon">
+                <div className="dr-title">পেমেন্ট রসিদ<small>শিক্ষার্থী ফি জমার প্রমাণপত্র</small></div>
+                <div className="dr-meta">রসিদ নং <b>{payment.receipt_no || "—"}</b><br />তারিখ: {formatDateBangla(payment.payment_date)} ({dayName})</div>
+              </div>
+              <div className="dr-edge" />
 
-            <table className="rc-t rc-info">
-              <tbody>
-                <tr>
-                  <th>রসিদ নম্বর</th><td className="rc-b">{payment.receipt_no || "—"}</td>
-                  <th>জমার তারিখ</th><td>{formatDateBangla(payment.payment_date)} <small>({dayName})</small></td>
-                </tr>
-                <tr>
-                  <th>পেমেন্ট আইডি</th><td>{toBanglaDigits(payment.id)}</td>
-                  <th>পেমেন্টের মাধ্যম</th><td>{paymentMethod}</td>
-                </tr>
-              </tbody>
-            </table>
+              <div className="dr-card">
+                <div className="dr-tab">শিক্ষার্থীর পরিচিতি</div>
+                <div className="dr-grid">
+                  <div className="dr-f dr-w2"><small>নাম</small><b>{student.name || "—"}</b></div>
+                  <div className="dr-f"><small>শিক্ষার্থী আইডি</small><b>{student.student_id || "—"}</b></div>
+                  <div className="dr-f"><small>শ্রেণি</small><b>{student.class_name || "—"}{student.section ? " · " + student.section : ""}</b></div>
+                  <div className="dr-f"><small>রোল নম্বর</small><b>{student.roll || "—"}</b></div>
+                  <div className="dr-f"><small>ঠিকানা</small><b>{student.address || "—"}</b></div>
+                  <div className="dr-f"><small>অভিভাবক</small><b>{student.guardian_name || "—"}</b></div>
+                  <div className="dr-f dr-w2"><small>অভিভাবকের মোবাইল</small><b>{student.guardian_phone || "—"}</b></div>
+                </div>
+              </div>
 
-            <table className="rc-t rc-student">
-              <tbody>
-                <tr><th colSpan={4} className="rc-sec">শিক্ষার্থীর পরিচিতি</th></tr>
-                <tr><th>নাম</th><td colSpan={3} className="rc-name">{student.name || "—"}</td></tr>
-                <tr>
-                  <th>শিক্ষার্থী আইডি</th><td>{student.student_id || "—"}</td>
-                  <th>শ্রেণি</th><td>{student.class_name || "—"}{student.section ? " · " + student.section : ""}</td>
-                </tr>
-                <tr>
-                  <th>রোল নম্বর</th><td>{student.roll || "—"}</td>
-                  <th>অভিভাবক</th><td>{student.guardian_name || "—"}</td>
-                </tr>
-                <tr>
-                  <th>অভিভাবকের মোবাইল</th><td>{student.guardian_phone || "—"}</td>
-                  <th>ঠিকানা</th><td>{student.address || "—"}</td>
-                </tr>
-              </tbody>
-            </table>
+              <div className="dr-sum">
+                <div className="dr-tab">ফি ও পেমেন্টের বিবরণ</div>
+                <div className="dr-cell"><small>এই রসিদে মোট জমা</small><div className="dr-big"><span>৳</span>{toBanglaDigits(payment.amount)}</div></div>
+                <div className="dr-cell"><small>পেমেন্টের মাধ্যম</small><span className="dr-pill">{paymentMethod}</span><small>রসিদ নম্বর:<br /><b>{payment.receipt_no || "—"}</b></small></div>
+                <div className="dr-cell dr-blk">
+                  <small>মোট অবশিষ্ট (বকেয়া)</small>
+                  <div className="dr-mid">{totalDue === null ? "—" : "৳ " + toBanglaDigits(totalDue)}</div>
+                  <small className="dr-range">{dueRange}</small>
+                </div>
+              </div>
 
-            <div className="rc-fill">
-              <table className="rc-t rc-fee">
-                <thead>
-                  <tr><th colSpan={4} className="rc-sec">ফি ও পেমেন্টের বিবরণ</th></tr>
-                  <tr><th className="rc-c" style={{ width: "9%" }}>ক্রম</th><th>বিবরণ</th><th style={{ width: "27%" }}>মাস / মাধ্যম</th><th className="rc-r" style={{ width: "22%" }}>টাকা (৳)</th></tr>
-                </thead>
+              <table className="dr-table">
+                <thead><tr><th>মাস</th><th>মাসিক<br />বেতন</th><th>বিশেষ<br />ছাড়</th><th>ছাড়ের পর<br />প্রাপ্য</th><th>এই রসিদে<br />জমা</th><th>মাসে মোট<br />জমা</th><th>অবশিষ্ট<br />(বকেয়া)</th></tr></thead>
                 <tbody>
-                  <tr><td className="rc-c">১</td><td>মাসিক বেতন</td><td>{monthLabel}</td><td className="rc-r">{toBanglaDigits(monthlyFee)}</td></tr>
-                  <tr><td className="rc-c">২</td><td>বিশেষ ছাড়</td><td>প্রযোজ্য ছাড়</td><td className="rc-r">− {toBanglaDigits(discount)}</td></tr>
-                  <tr className="rc-b"><td className="rc-c">৩</td><td colSpan={2}>ছাড়ের পর মাসিক প্রাপ্য</td><td className="rc-r">{toBanglaDigits(netFee)}</td></tr>
-                  <tr className="rc-paid"><td className="rc-c">৪</td><td>এই রসিদে জমা</td><td>{paymentMethod}</td><td className="rc-r">{toBanglaDigits(payment.amount)}</td></tr>
-                  <tr><td className="rc-c">৫</td><td colSpan={2}>এই মাসে মোট জমা</td><td className="rc-r">{toBanglaDigits(monthPaidTotal)}</td></tr>
-                  <tr className="rc-b"><td className="rc-c">৬</td><td colSpan={2}>এই মাসের অবশিষ্ট (বকেয়া)</td><td className="rc-r">{toBanglaDigits(monthDue)}</td></tr>
-                  {payment.note && <tr><td className="rc-c">৭</td><td colSpan={3}>মন্তব্য: {payment.note}</td></tr>}
+                  <tr>
+                    <td>{monthLabel}</td>
+                    <td>{toBanglaDigits(monthlyFee)}</td>
+                    <td>{discount ? "− " : ""}{toBanglaDigits(discount)}</td>
+                    <td>{toBanglaDigits(netFee)}</td>
+                    <td className="dr-hl">{toBanglaDigits(payment.amount)}</td>
+                    <td>{toBanglaDigits(monthPaidTotal)}</td>
+                    <td>{toBanglaDigits(monthDue)}</td>
+                  </tr>
                 </tbody>
               </table>
+              {payment.note && <div className="dr-note">মন্তব্য: {payment.note}</div>}
+
+              <div className="dr-spacer" />
+
+              <div className="dr-words-row">
+                <div className="dr-words"><small>কথায়</small><b>{amountWords}</b></div>
+                <div className="dr-seal" dangerouslySetInnerHTML={{ __html: seal }} />
+              </div>
+              <div className="dr-sign">
+                <div>শিক্ষার্থী / অভিভাবকের স্বাক্ষর</div>
+                <div>গ্রহণকারী<br /><span>{preparedBy || "—"}</span></div>
+                <div>অফিস কর্তৃপক্ষ / সিল</div>
+              </div>
+              <div className="dr-foot">রসিদটি সংরক্ষণ করুন · যেকোনো তথ্য যাচাইয়ের জন্য রসিদ নম্বরসহ মাদ্রাসা অফিসে যোগাযোগ করুন।</div>
             </div>
-
-            <table className="rc-t rc-words">
-              <tbody>
-                <tr><th>কথায়</th><td className="rc-b">{amountWords} টাকা মাত্র</td></tr>
-                <tr><th>গ্রহণকারী</th><td>{preparedBy || "—"}</td></tr>
-              </tbody>
-            </table>
-
-            <table className="rc-t rc-sign">
-              <tbody>
-                <tr><td /><td /><td /></tr>
-                <tr>
-                  <th>শিক্ষার্থী / অভিভাবকের স্বাক্ষর</th>
-                  <th>{preparedBy ? preparedBy + " (গ্রহণকারী)" : "গ্রহণকারীর স্বাক্ষর"}</th>
-                  <th>অফিস কর্তৃপক্ষ / সিল</th>
-                </tr>
-              </tbody>
-            </table>
-
-            <div className="rc-foot">রসিদটি সংরক্ষণ করুন · যেকোনো তথ্য যাচাইয়ের জন্য রসিদ নম্বরসহ মাদ্রাসা অফিসে যোগাযোগ করুন।</div>
-          </div>
+          </div></div>
         </article>
       </div>
 
-      <style jsx>{`
-        .receipt-screen-wrap{width:148mm;margin:0 auto 28px;transform-origin:top center}
-        .receipt-a5{width:148mm;height:210mm;box-sizing:border-box;background:#fff;color:#000;padding:5mm;font-family:"Kalpurush","Noto Sans Bengali","Inter",sans-serif;font-size:9.5pt;line-height:1.35}
-        .rc-box{height:100%;box-sizing:border-box;border:1.5px solid #000;display:flex;flex-direction:column}
-        .rc-t{width:100%;border-collapse:collapse;table-layout:fixed;flex:none}
-        .rc-t th,.rc-t td{border:1px solid #000;padding:1.6mm 2mm;text-align:left;vertical-align:middle;word-break:break-word;color:#000;background:#fff}
-        .rc-t th{font-weight:700;font-size:8.5pt}
-        .rc-box>.rc-t:first-child th,.rc-box>.rc-t:first-child td{border-top:0}
-        .rc-t tr>*:first-child{border-left:0}
-        .rc-t tr>*:last-child{border-right:0}
-        .rc-head td{border-top:0;border-bottom:1.5px solid #000}
-        .rc-logo{width:19mm;text-align:center!important;padding:2mm!important}
-        .rc-logo svg{width:13mm;height:13mm}
-        .rc-school{text-align:center!important}
-        .rc-en{font:700 7pt Inter,sans-serif;letter-spacing:1px}
-        .rc-school h1{font-size:16pt;font-weight:800;margin:.5mm 0;line-height:1.3}
-        .rc-school p{font-size:7.8pt;margin:0;line-height:1.4}
-        .rc-title td{text-align:center!important;font-size:15pt;font-weight:800;padding:2mm!important;border-bottom:1.5px solid #000}
-        .rc-title small{display:block;font-size:7.5pt;font-weight:400}
-        .rc-info th{width:20%;font-size:8pt}
-        .rc-info td{font-size:8.8pt}
-        .rc-info small{font-size:7pt}
-        .rc-student th{width:21%;font-size:8pt}
-        .rc-student td{font-size:8.8pt}
-        .rc-name{font-size:11pt!important;font-weight:800}
-        .rc-sec{text-align:center!important;font-size:9pt!important;letter-spacing:.3px;border-left:0!important;border-right:0!important;border-top:1.5px solid #000!important;border-bottom:1.5px solid #000!important}
-        .rc-fill{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
-        .rc-fee{flex:1 1 auto;height:100%}
-        .rc-fee thead th{font-size:8.5pt}
-        .rc-fee td{font-size:9.5pt}
-        .rc-c{text-align:center!important}
-        .rc-r{text-align:right!important;font-variant-numeric:tabular-nums;white-space:nowrap}
-        .rc-b td,.rc-b{font-weight:800}
-        .rc-paid td{font-weight:800;font-size:10.5pt!important;border-top:1.5px solid #000;border-bottom:1.5px solid #000}
-        .rc-words th{width:21%;font-size:8.5pt}
-        .rc-words td{font-size:9.5pt}
-        .rc-sign td{height:15mm;border-bottom:0}
-        .rc-sign th{text-align:center!important;font-size:7.8pt;border-bottom:0;border-top:1px solid #000}
-        .rc-sign tr:first-child td{border-top:1.5px solid #000}
-        .rc-foot{border-top:1.5px solid #000;text-align:center;font-size:6.8pt;padding:1.6mm 2mm;flex:none}
-        @media screen{.receipt-a5{box-shadow:0 10px 30px rgba(15,23,42,.18);border:1px solid #cbd5e1}.receipt-screen-wrap{background:transparent}}
-        @media print{
-          @page{size:A5 portrait;margin:0}
-          html,body{width:148mm!important;height:210mm!important;margin:0!important;padding:0!important;background:#fff!important}
-          .receipt-screen-wrap{width:148mm!important;height:210mm!important;margin:0!important;zoom:1!important;overflow:hidden!important;break-after:avoid!important;page-break-after:avoid!important}
-          .receipt-a5{width:148mm!important;height:210mm!important;margin:0!important;box-shadow:none!important;border:0!important;overflow:hidden!important;break-inside:avoid!important}
-          .no-print{display:none!important}
-        }
-      `}</style>
+      <style dangerouslySetInnerHTML={{ __html: RECEIPT_CSS }} />
     </>
   );
 }
+
+const RECEIPT_CSS = `
+.receipt-screen-wrap{width:148mm;margin:0 auto 28px}
+.dr-sheet,.dr-sheet *{box-sizing:border-box;margin:0;padding:0}
+.dr-sheet{width:148mm;height:210mm;overflow:hidden;background:#fff;color:#000;padding:4.5mm;font-family:"Kalpurush","Noto Serif Bengali","SolaimanLipi",serif;line-height:normal;-webkit-print-color-adjust:exact;print-color-adjust:exact;box-shadow:0 10px 30px rgba(15,23,42,.18)}
+.dr-frame{height:100%;border:.7mm solid #000;padding:1.6mm}
+.dr-inner{height:100%;border:.25mm solid #000;padding:3mm 4mm 2.4mm;position:relative;overflow:hidden}
+.dr-corner{position:absolute;width:3.2mm;height:3.2mm;background:#000;z-index:3}
+.dr-c1{top:-.2mm;left:-.2mm}.dr-c2{top:-.2mm;right:-.2mm}.dr-c3{bottom:-.2mm;left:-.2mm}.dr-c4{bottom:-.2mm;right:-.2mm}
+.dr-sheet .dr-wm{position:absolute;left:50%;top:53%;width:112mm;height:112mm;max-width:none;object-fit:contain;transform:translate(-50%,-50%);opacity:.07;pointer-events:none}
+.dr-content{position:relative;z-index:1;display:flex;flex-direction:column;width:calc(100% / var(--k,1));height:calc(100% / var(--k,1));transform:scale(var(--k,1));transform-origin:0 0}
+.dr-content>*{flex-shrink:0}
+.dr-content>.dr-spacer{flex:1 1 0;min-height:0}
+.dr-head{display:flex;align-items:center;gap:3.5mm;padding-bottom:1.8mm}
+.dr-sheet .dr-logo{width:22mm;height:22mm;flex:none;object-fit:contain}
+.dr-ht{flex:1;text-align:center}
+.dr-en{font-family:Georgia,"Times New Roman",serif;font-size:7.4pt;letter-spacing:1.8px;font-weight:700}
+.dr-sheet .dr-bn{font-size:18pt;font-weight:800;line-height:1.25;margin:.3mm 0 .6mm}
+.dr-addr{font-size:7.6pt;line-height:1.4}
+.dr-sheet .dr-ribbon{background:#000;color:#fff;display:flex;justify-content:space-between;align-items:center;padding:1.6mm 3.5mm;margin:0 -4mm}
+.dr-title{font-size:13.5pt;font-weight:800;line-height:1.2}
+.dr-title small{display:block;font-size:7.4pt;font-weight:400}
+.dr-meta{text-align:right;font-size:7.8pt;line-height:1.45}
+.dr-meta b{font-family:Georgia,serif;font-size:9.6pt;letter-spacing:.4px}
+.dr-sheet .dr-edge{height:1mm;margin:.8mm -4mm 0;border-top:.3mm solid #000;border-bottom:.3mm solid #000}
+.dr-sheet .dr-card{border:.35mm solid #000;border-radius:2.5mm;position:relative;padding:4.2mm 3mm 1.8mm;margin-top:4mm}
+.dr-sheet .dr-tab{position:absolute;top:-2.6mm;left:4mm;background:#fff;color:#000;border:.35mm solid #000;border-radius:3mm;padding:.2mm 3.5mm;font-size:8.6pt;font-weight:800}
+.dr-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1.8mm 3mm}
+.dr-f small{display:block;font-size:7pt}
+.dr-f b{font-size:9.4pt;font-weight:800;word-break:break-word}
+.dr-w2{grid-column:span 2}
+.dr-sheet .dr-sum{display:grid;grid-template-columns:1.25fr 1fr 1fr;margin-top:4.4mm;border:.5mm solid #000;position:relative}
+.dr-sheet .dr-cell{padding:3.6mm 2.5mm 1.8mm;text-align:center;border-right:.3mm solid #000;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.dr-sheet .dr-cell:last-child{border-right:0}
+.dr-cell small{font-size:7.6pt;display:block}
+.dr-big{font-size:22pt;font-weight:800;line-height:1.1}
+.dr-sheet .dr-big span{font-size:12pt;margin-right:.6mm}
+.dr-mid{font-size:13pt;font-weight:800}
+.dr-blk{background:#000;color:#fff}
+.dr-sheet .dr-pill{align-self:center;margin:.6mm 0 1mm;border:.3mm solid #000;border-radius:4mm;padding:.1mm 3.5mm;font-size:9pt;font-weight:800}
+.dr-sheet .dr-range{margin-top:1mm;padding-top:.8mm;border-top:.25mm dashed #fff;line-height:1.35}
+.dr-sheet .dr-table{width:100%;border-collapse:collapse;font-size:8.6pt;margin-top:4.4mm}
+.dr-sheet .dr-table th,.dr-sheet .dr-table td{border:.3mm solid #000;padding:1.1mm 1.2mm;text-align:right}
+.dr-sheet .dr-table th{background:#000;color:#fff;font-size:7.6pt;font-weight:800;text-align:center;line-height:1.25}
+.dr-sheet .dr-table td:first-child{text-align:left;font-weight:800}
+.dr-sheet .dr-table td.dr-hl{background:#ececec;font-weight:800}
+.dr-sheet .dr-note{font-size:8pt;margin-top:1.6mm;word-break:break-word}
+.dr-words-row{display:flex;align-items:center;gap:4mm;margin-top:2.4mm}
+.dr-sheet .dr-words{flex:1;border-left:1.2mm solid #000;padding:.6mm 3mm;font-size:9.2pt;background:#f1f1f1}
+.dr-words small{font-size:7.2pt;display:block}
+.dr-seal{width:38mm;height:38mm;flex:none;transform:rotate(-8deg)}
+.dr-seal svg{display:block;width:100%;height:100%}
+.dr-sheet .dr-sign{display:grid;grid-template-columns:repeat(3,1fr);gap:5mm;margin-top:6mm;text-align:center;font-size:7.6pt}
+.dr-sheet .dr-sign>div{border-top:.3mm solid #000;padding-top:1mm;line-height:1.35}
+.dr-sign span{font-size:7pt;word-break:break-all}
+.dr-sheet .dr-foot{margin-top:1.8mm;padding-top:1.2mm;border-top:.3mm dashed #000;text-align:center;font-size:7.4pt;line-height:1.4}
+@media print{
+  @page{size:A5 portrait;margin:0}
+  html,body{width:148mm!important;height:210mm!important;margin:0!important;padding:0!important;background:#fff!important;overflow:hidden!important}
+  .min-h-screen{min-height:0!important;background:#fff!important}
+  .pb-24{padding-bottom:0!important}
+  .receipt-screen-wrap{margin:0!important;zoom:1!important;break-after:avoid!important}
+  .dr-sheet{box-shadow:none;break-inside:avoid}
+}
+`;
