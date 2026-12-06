@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import QRCode from "qrcode";
@@ -58,7 +59,7 @@ function todayBangla(): string {
 
 export default function PrintClient({
   students,
-  templates,
+  templates: initialTemplates,
 }: {
   students: Student[];
   templates: Template[];
@@ -66,6 +67,8 @@ export default function PrintClient({
   const supabase = createClient();
   const printRef = useRef<HTMLDivElement>(null);
 
+  const router = useRouter();
+  const [templates, setTemplates] = useState<Template[]>(initialTemplates);
   const [selectedClass, setSelectedClass] = useState("");
   const [showQR, setShowQR] = useState(true);
   const [showPhoto, setShowPhoto] = useState(false);
@@ -164,7 +167,7 @@ export default function PrintClient({
       data: { user },
     } = await supabase.auth.getUser();
 
-    const { error } = await supabase.from("print_templates").insert({
+    const { data: created, error } = await supabase.from("print_templates").insert({
       name: templateName,
       class_name: selectedClass || null,
       columns: customColumns,
@@ -172,17 +175,17 @@ export default function PrintClient({
       show_photo: showPhoto,
       orientation,
       created_by: user?.id,
-    });
+    }).select().single();
 
     if (error) {
       alert("সমস্যা: " + error.message);
       return;
     }
 
-    alert("টেমপ্লেট সেভ হয়েছে");
+    if (created) setTemplates((prev) => [created as Template, ...prev]);
     setShowSaveModal(false);
     setTemplateName("");
-    window.location.reload();
+    router.refresh();
   }
 
   async function deleteTemplate(id: number) {
@@ -192,7 +195,8 @@ export default function PrintClient({
       alert("সমস্যা: " + error.message);
       return;
     }
-    window.location.reload();
+    setTemplates((prev) => prev.filter((t) => t.id !== id));
+    router.refresh();
   }
 
   function handlePrint() {
