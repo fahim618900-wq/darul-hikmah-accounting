@@ -125,7 +125,6 @@ export default function TeacherStudentsClient({
                       <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">শ্রেণি: {s.class_name}{s.section ? ` · ${s.section}` : ""} · রোল: {s.roll ? toBangla(s.roll) : "—"}</div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400">আইডি: {s.student_id || "—"}</div>
                     </div>
-                  </div>
                     {s.guardian_name && (
                       <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         অভিভাবক: {s.guardian_name}
