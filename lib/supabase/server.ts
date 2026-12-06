@@ -1,10 +1,16 @@
+import { cache } from "react";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
-export async function createClient() {
+/**
+ * একই রিকোয়েস্টে layout + page + helper সবাই একই client পায়, আর
+ * auth.getUser() (যা প্রতিবার Supabase-এ নেটওয়ার্ক কল করে) মাত্র একবার চলে।
+ * ফলে পেজে ঢোকার অপেক্ষা কমে। (মিডলওয়্যার আলাদাভাবে প্রতিবার যাচাই করে — নিরাপত্তা অপরিবর্তিত।)
+ */
+export const createClient = cache(async () => {
   const cookieStore = await cookies();
 
-  return createServerClient(
+  const client = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
@@ -26,4 +32,14 @@ export async function createClient() {
       },
     }
   );
-}
+
+  const originalGetUser = client.auth.getUser.bind(client.auth);
+  let pending: ReturnType<typeof originalGetUser> | null = null;
+  (client.auth as any).getUser = (...args: any[]) => {
+    if (args.length > 0) return (originalGetUser as any)(...args);
+    if (!pending) pending = originalGetUser();
+    return pending;
+  };
+
+  return client;
+});
