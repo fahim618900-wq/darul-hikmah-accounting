@@ -425,30 +425,11 @@
 
 
 /* Full-screen ambient success glow */
-.dh-success-glow{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;overflow:hidden;pointer-events:none;isolation:isolate;animation:dh-glow-in .35s ease-out both;background:radial-gradient(ellipse at center,rgba(255,255,255,.88) 0%,rgba(240,253,250,.48) 38%,rgba(15,23,42,.12) 100%);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
-.dark .dh-success-glow{background:radial-gradient(ellipse at center,rgba(15,23,42,.82) 0%,rgba(15,23,42,.62) 42%,rgba(2,6,23,.36) 100%)}
-.dh-glow-wash{position:absolute;inset:-30%;background:conic-gradient(from 0deg,rgba(45,212,191,0),rgba(45,212,191,.25),rgba(96,165,250,.22),rgba(167,139,250,.22),rgba(45,212,191,0));filter:blur(65px);animation:dh-glow-spin 5s linear infinite}
-.dh-glow-orb{position:absolute;width:min(62vw,520px);aspect-ratio:1;border-radius:50%;filter:blur(55px);opacity:.46;animation:dh-orb-breathe 2.8s ease-in-out infinite alternate}
-.dh-glow-orb-a{background:radial-gradient(circle,rgba(45,212,191,.5),transparent 68%);top:-22%;left:-16%}
-.dh-glow-orb-b{background:radial-gradient(circle,rgba(129,140,248,.48),transparent 68%);bottom:-24%;right:-15%;animation-delay:.5s}
-.dh-success-content{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;width:min(88vw,440px);padding:34px 26px 28px;border:1px solid rgba(255,255,255,.7);border-radius:30px;background:rgba(255,255,255,.74);box-shadow:0 24px 90px rgba(15,118,110,.16),inset 0 1px 0 rgba(255,255,255,.9);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);animation:dh-card-pop .55s cubic-bezier(.2,.9,.2,1.15) both}
-.dark .dh-success-content{background:rgba(15,23,42,.76);border-color:rgba(148,163,184,.22);box-shadow:0 24px 90px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.08)}
-.dh-success-ring{width:82px;height:82px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#ccfbf1,#dbeafe);box-shadow:0 0 0 9px rgba(45,212,191,.1),0 0 44px rgba(45,212,191,.38);animation:dh-ring-pulse 1.8s ease-in-out infinite}
-.dh-success-ring svg{width:43px;height:43px;fill:none;stroke:#0f9f8c;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
-.dh-success-ring path{stroke-dasharray:40;stroke-dashoffset:40;animation:dh-check-draw .55s .2s ease-out forwards}
-.dh-success-kicker{margin-top:22px;font-size:9px;letter-spacing:.24em;font-weight:800;color:#0f9f8c}
-.dh-success-title{margin-top:8px;font-size:clamp(19px,4vw,25px);font-weight:800;line-height:1.4;color:#0f172a}
-.dark .dh-success-title{color:#f8fafc}
-.dh-success-description{margin-top:7px;font-size:13px;line-height:1.65;color:#64748b}
-.dark .dh-success-description{color:#cbd5e1}
-.dh-success-progress{height:3px;width:88px;margin-top:22px;overflow:hidden;border-radius:20px;background:rgba(20,184,166,.15)}
-.dh-success-progress span{display:block;width:100%;height:100%;transform-origin:left;background:linear-gradient(90deg,#2dd4bf,#60a5fa,#a78bfa);animation:dh-progress 2.6s linear forwards}
-@keyframes dh-glow-in{from{opacity:0}to{opacity:1}}
-@keyframes dh-card-pop{from{opacity:0;transform:translateY(16px) scale(.88)}to{opacity:1;transform:translateY(0) scale(1)}}
-@keyframes dh-glow-spin{to{transform:rotate(360deg)}}
-@keyframes dh-orb-breathe{from{transform:scale(.88);opacity:.3}to{transform:scale(1.12);opacity:.58}}
-@keyframes dh-ring-pulse{50%{transform:scale(1.05);box-shadow:0 0 0 13px rgba(45,212,191,.07),0 0 58px rgba(45,212,191,.46)}}
-@keyframes dh-check-draw{to{stroke-dashoffset:0}}
-@keyframes dh-progress{to{transform:scaleX(0)}}
-@media(prefers-reduced-motion:reduce){.dh-success-glow,.dh-success-content,.dh-glow-wash,.dh-glow-orb,.dh-success-ring,.dh-success-ring path,.dh-success-progress span{animation-duration:.01ms!important;animation-iteration-count:1!important}}
+.dh-success-glow{position:fixed;inset:0;z-index:99999;overflow:hidden;pointer-events:none;isolation:isolate;animation:dh-glow-life 1.4s ease-in-out both}
+.dh-glow-edge{position:absolute;inset:0;box-shadow:inset 0 0 70px 14px rgba(45,212,191,.55),inset 0 0 160px 30px rgba(96,165,250,.32),inset 0 0 240px 50px rgba(167,139,250,.2)}
+.dh-glow-orb{position:absolute;width:min(60vw,480px);aspect-ratio:1;border-radius:50%;filter:blur(60px);opacity:.4}
+.dh-glow-orb-a{background:radial-gradient(circle,rgba(45,212,191,.55),transparent 68%);top:-20%;left:-15%}
+.dh-glow-orb-b{background:radial-gradient(circle,rgba(129,140,248,.5),transparent 68%);bottom:-22%;right:-14%}
+@keyframes dh-glow-life{0%{opacity:0}25%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.dh-success-glow{animation-duration:.6s}}
 @media print{.dh-success-glow{display:none!important}}
