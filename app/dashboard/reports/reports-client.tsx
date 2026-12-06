@@ -88,6 +88,7 @@ export default function ReportsClient({
   events,
   eventFees,
   eventPayments,
+  allStudents,
 }: {
   students: Student[];
   payments: Payment[];
@@ -98,9 +99,17 @@ export default function ReportsClient({
   events: any[];
   eventFees: any[];
   eventPayments: any[];
+  allStudents: any[];
 }) {
   const [tab, setTab] = useState<Tab>("fees");
   const [preparedBy, setPreparedBy] = useState(userName);
+  const [receiptSearch, setReceiptSearch] = useState("");
+
+  const normalizedReceiptSearch = receiptSearch.trim().toUpperCase().replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xFEE0)).replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)));
+  const receiptMatch = normalizedReceiptSearch
+    ? payments.find((p: any) => String(p.receipt_no || "").trim().toUpperCase().replace(/[০-৯]/g, (d: string) => String("০১২৩৪৫৬৭৮৯".indexOf(d))) === normalizedReceiptSearch)
+    : null;
+  const receiptStudent = receiptMatch ? allStudents.find((s: any) => s.id === receiptMatch.student_id) : null;
 
   const classes = useMemo(
     () => Array.from(new Set(students.map((s) => s.class_name))),
@@ -182,6 +191,43 @@ export default function ReportsClient({
           নির্বাচিত সময়ের আয়, ব্যয়, আদায় ও বকেয়ার সারসংক্ষেপ
         </p>
       </div>
+
+      {/* ==================== রসিদ নম্বর দিয়ে পেমেন্ট খুঁজুন ==================== */}
+      <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 print:hidden">
+        <div className="mb-2">
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white">রসিদ নম্বর দিয়ে পেমেন্ট খুঁজুন</h2>
+          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">রসিদে থাকা নম্বর লিখে শিক্ষার্থী ও জমার সম্পূর্ণ তথ্য দেখুন।</p>
+        </div>
+        <input
+          type="search"
+          value={receiptSearch}
+          onChange={(e) => setReceiptSearch(e.target.value)}
+          placeholder="যেমন: R-202612-123456"
+          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/10 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+        />
+        {normalizedReceiptSearch && (
+          receiptMatch ? (
+            <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-900 dark:bg-emerald-950/30">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-emerald-800 dark:text-emerald-300">পেমেন্ট পাওয়া গেছে</p>
+                  <p className="mt-1 text-xs text-slate-700 dark:text-slate-200">রসিদ: <strong>{receiptMatch.receipt_no}</strong></p>
+                  <p className="mt-1 text-xs text-slate-700 dark:text-slate-200">শিক্ষার্থী: <strong>{receiptStudent?.name || "শিক্ষার্থীর তথ্য পাওয়া যায়নি"}</strong></p>
+                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">আইডি: {receiptStudent?.student_id || "—"} · শ্রেণি: {receiptStudent?.class_name || "—"} · রোল: {receiptStudent?.roll || "—"}</p>
+                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">মাস: {toBangla(receiptMatch.month)}/{toBangla(receiptMatch.year)} · তারিখ: {receiptMatch.payment_date} · মাধ্যম: {receiptMatch.payment_method || "—"}</p>
+                  <p className="mt-1 text-sm font-extrabold text-emerald-700 dark:text-emerald-300">জমা: {formatTaka(Number(receiptMatch.amount || 0))}</p>
+                </div>
+                <a href={`/dashboard/fees/receipt?id=${receiptMatch.id}`} className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-800">
+                  রসিদ খুলুন
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg>
+                </a>
+              </div>
+            </div>
+          ) : (
+            <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">এই রসিদ নম্বরে কোনো পেমেন্ট পাওয়া যায়নি। নম্বরটি আবার যাচাই করুন।</p>
+          )
+        )}
+      </section>
 
       {/* ==================== সারাংশ কার্ড ==================== */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
