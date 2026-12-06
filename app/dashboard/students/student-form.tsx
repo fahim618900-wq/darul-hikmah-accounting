@@ -169,7 +169,7 @@ export default function StudentForm({
 
     const payload = {
       ...form,
-      ...(student ? { student_id: student.student_id } : { student_id: null, roll: null }),
+      ...(student ? { student_id: student.student_id } : { student_id: null }),
       monthly_fee: Number(form.monthly_fee) || 0,
       discount: Number(form.discount) || 0,
       photo_url: form.photo_url || null,
