@@ -94,6 +94,11 @@ CREATE OR REPLACE FUNCTION "public"."admin_clear_all_data"() RETURNS "jsonb"
     AS $$
 declare
   v_candidates text[] := array[
+    'student_attendance',
+    'app_notifications',
+    'attendance_records',
+    'attendance_sessions',
+    'notifications',
     'payment_receipt_items',
     'payment_receipts',
     'student_advance_ledger',
@@ -104,8 +109,6 @@ declare
     'monthly_fees',
     'incomes',
     'expenses',
-    'attendance_records',
-    'attendance_sessions',
     'students',
     'closed_months'
   ];
@@ -225,6 +228,43 @@ $$;
 ALTER FUNCTION "public"."admin_set_teacher_classes"("p_user" "uuid", "p_classes" "text"[]) OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."assign_student_numbers"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public', 'pg_temp'
+    AS $_$
+declare
+  v_year integer;
+  v_next_id bigint;
+  v_next_roll numeric;
+begin
+  v_year := extract(year from coalesce(new.admission_date, current_date))::integer;
+
+  -- Separate transaction locks protect the yearly ID sequence and each class roll sequence.
+  perform pg_advisory_xact_lock(hashtextextended('student-id:' || v_year::text, 0));
+  perform pg_advisory_xact_lock(hashtextextended('student-roll:' || new.class_name, 0));
+
+  select coalesce(max(substring(s.student_id from 5)::bigint), 0) + 1
+    into v_next_id
+  from public.students s
+  where s.student_id ~ ('^' || v_year::text || '[0-9]{3,}$');
+
+  select coalesce(max(s.roll::numeric), 0) + 1
+    into v_next_roll
+  from public.students s
+  where s.class_name = new.class_name
+    and s.roll ~ '^[0-9]+$';
+
+  new.student_id := v_year::text || lpad(v_next_id::text, 3, '0');
+  new.roll := v_next_roll::text;
+
+  return new;
+end;
+$_$;
+
+
+ALTER FUNCTION "public"."assign_student_numbers"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."attendance_month_summary"("p_class" "text", "p_year" integer, "p_month" integer) RETURNS TABLE("student_id" bigint, "present_days" integer, "absent_days" integer, "late_days" integer, "leave_days" integer)
     LANGUAGE "plpgsql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -317,6 +357,123 @@ $$;
 
 
 ALTER FUNCTION "public"."dhaka_today"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."generate_attendance_alerts"() RETURNS integer
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $_$
+declare
+  v_role text := public.get_my_role();
+  v_now timestamp := now() at time zone 'Asia/Dhaka';
+  v_today date := (now() at time zone 'Asia/Dhaka')::date;
+  v_hour int := extract(hour from (now() at time zone 'Asia/Dhaka'))::int;
+  v_deadline int := 10;
+  v_off int[] := array[5];
+  v_start date := (now() at time zone 'Asia/Dhaka')::date;
+  v_s text;
+  d date;
+  r record;
+  v_teachers text;
+  v_date_bn text;
+  v_rows int;
+  v_count int := 0;
+  v_digits text := '0123456789';
+  v_bn text := '০১২৩৪৫৬৭৮৯';
+begin
+  if v_role is null or v_role not in ('admin', 'teacher') then
+    return 0;
+  end if;
+
+  select value into v_s from public.app_settings where key = 'attendance_deadline_hour';
+  if v_s ~ '^\d{1,2}$' then v_deadline := v_s::int; end if;
+
+  v_s := null;
+  select value into v_s from public.app_settings where key = 'attendance_off_days';
+  if v_s is not null then
+    if trim(v_s) = '' then
+      v_off := '{}'::int[];
+    elsif trim(v_s) ~ '^[0-6](,[0-6])*$' then
+      v_off := string_to_array(trim(v_s), ',')::int[];
+    end if;
+  end if;
+
+  v_s := null;
+  select value into v_s from public.app_settings where key = 'attendance_start_date';
+  if v_s ~ '^\d{4}-\d{2}-\d{2}$' then v_start := v_s::date; end if;
+
+  for d in
+    select g::date
+    from generate_series(greatest(v_today - 6, v_start)::timestamp, v_today::timestamp, interval '1 day') as g
+  loop
+    if extract(dow from d)::int = any (v_off) then
+      continue;
+    end if;
+    if d = v_today and v_hour < v_deadline then
+      continue;
+    end if;
+
+    v_date_bn := translate(to_char(d, 'DD/MM/YYYY'), v_digits, v_bn);
+
+    for r in
+      select tc.class_name as cn
+      from (
+        select distinct t.class_name
+        from public.teacher_classes t
+        join public.profiles p on p.id = t.teacher_id
+        where p.role = 'teacher'
+          and coalesce(p.is_held, false) = false
+          and coalesce((p.approved_at at time zone 'Asia/Dhaka')::date, v_start) <= d
+      ) tc
+      where exists (
+              select 1 from public.students s
+              where s.class_name = tc.class_name
+                and s.status = 'active'
+                and coalesce(s.is_deleted, false) = false
+                and (s.admission_date is null or s.admission_date <= d)
+            )
+        and not exists (
+              select 1 from public.student_attendance a
+              where a.class_name = tc.class_name and a.attendance_date = d
+            )
+    loop
+      select string_agg(p.full_name, ', ' order by p.full_name) into v_teachers
+      from public.teacher_classes t
+      join public.profiles p on p.id = t.teacher_id
+      where t.class_name = r.cn and p.role = 'teacher' and coalesce(p.is_held, false) = false;
+
+      insert into public.app_notifications (user_id, kind, title, body, link, dedupe_key)
+      select u.id,
+             'attendance_missing',
+             r.cn || ' শ্রেণির ' || v_date_bn || ' তারিখের হাজিরা তোলা হয়নি',
+             case when u.role = 'admin'
+                  then 'দায়িত্বপ্রাপ্ত শিক্ষক: ' || coalesce(v_teachers, '—')
+                  else 'আপনি এই শ্রেণির হাজিরা এখনো তোলেননি। অনুগ্রহ করে হাজিরা তুলুন।' end,
+             case when u.role = 'admin'
+                  then '/admin/attendance?date=' || d
+                  else '/teacher/attendance?class=' || r.cn || '&date=' || d end,
+             'missing:' || r.cn || ':' || d
+      from public.profiles u
+      where coalesce(u.is_held, false) = false
+        and (
+          u.role = 'admin'
+          or (u.role = 'teacher' and exists (
+                select 1 from public.teacher_classes t
+                where t.teacher_id = u.id and t.class_name = r.cn))
+        )
+      on conflict (user_id, dedupe_key) do nothing;
+
+      get diagnostics v_rows = row_count;
+      v_count := v_count + v_rows;
+    end loop;
+  end loop;
+
+  return v_count;
+end;
+$_$;
+
+
+ALTER FUNCTION "public"."generate_attendance_alerts"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."get_my_role"() RETURNS "text"
@@ -655,6 +812,51 @@ $$;
 ALTER FUNCTION "public"."prevent_closed_month_payment"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."preview_student_numbers"("p_class_name" "text", "p_admission_date" "date" DEFAULT CURRENT_DATE) RETURNS TABLE("student_id" "text", "roll" "text")
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public', 'pg_temp'
+    AS $_$
+declare
+  v_role text := public.get_my_role();
+  v_year integer;
+  v_next_id bigint;
+  v_next_roll numeric;
+begin
+  if auth.uid() is null or v_role not in ('admin', 'accountant', 'teacher') then
+    raise exception 'শিক্ষার্থী নম্বর দেখার অনুমতি নেই';
+  end if;
+
+  if p_class_name is null or btrim(p_class_name) = '' then
+    raise exception 'শ্রেণি নির্বাচন করুন';
+  end if;
+
+  if v_role = 'teacher' and not public.teacher_can_access_class(p_class_name) then
+    raise exception 'এই শ্রেণিতে শিক্ষার্থী যোগ করার অনুমতি নেই';
+  end if;
+
+  v_year := extract(year from coalesce(p_admission_date, current_date))::integer;
+
+  select coalesce(max(substring(s.student_id from 5)::bigint), 0) + 1
+    into v_next_id
+  from public.students s
+  where s.student_id ~ ('^' || v_year::text || '[0-9]{3,}$');
+
+  select coalesce(max(s.roll::numeric), 0) + 1
+    into v_next_roll
+  from public.students s
+  where s.class_name = p_class_name
+    and s.roll ~ '^[0-9]+$';
+
+  return query
+    select v_year::text || case when length(v_next_id::text) < 3 then lpad(v_next_id::text, 3, '0') else v_next_id::text end,
+           v_next_roll::text;
+end;
+$_$;
+
+
+ALTER FUNCTION "public"."preview_student_numbers"("p_class_name" "text", "p_admission_date" "date") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."protect_profile_columns"() RETURNS "trigger"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -837,6 +1039,126 @@ $$;
 
 
 ALTER FUNCTION "public"."run_attendance_checks"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."save_class_attendance"("p_class" "text", "p_date" "date", "p_rows" "jsonb") RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_role text := public.get_my_role();
+  v_uid uuid := auth.uid();
+  v_today date := public.dhaka_today();
+  v_saved int := 0;
+  v_absent_count int := 0;
+  v_names text;
+  v_date_bn text;
+  v_title text;
+  v_digits text := '0123456789';
+  v_bn text := '০১২৩৪৫৬৭৮৯';
+begin
+  if v_uid is null or v_role is null then
+    raise exception 'লগইন প্রয়োজন';
+  end if;
+
+  if v_role = 'teacher' then
+    if not public.teacher_can_access_class(p_class) then
+      raise exception 'এই শ্রেণির হাজিরা তোলার অনুমতি আপনার নেই';
+    end if;
+    if p_date < v_today - 7 then
+      raise exception 'শুধু গত ৭ দিনের হাজিরা পরিবর্তন করা যায়';
+    end if;
+  elsif v_role <> 'admin' then
+    raise exception 'হাজিরা তোলার অনুমতি নেই';
+  end if;
+
+  if p_date > v_today then
+    raise exception 'ভবিষ্যতের তারিখে হাজিরা তোলা যাবে না';
+  end if;
+
+  if p_rows is null or jsonb_typeof(p_rows) <> 'array' then
+    raise exception 'হাজিরার তথ্য সঠিক নয়';
+  end if;
+
+  insert into public.student_attendance (student_id, class_name, attendance_date, status, note, marked_by)
+  select s.id, s.class_name, p_date, r.status, nullif(trim(coalesce(r.note, '')), ''), v_uid
+  from jsonb_to_recordset(p_rows) as r(student_id bigint, status text, note text)
+  join public.students s
+    on s.id = r.student_id
+   and s.class_name = p_class
+   and s.status = 'active'
+   and coalesce(s.is_deleted, false) = false
+  where r.status in ('present', 'absent', 'late', 'leave')
+  on conflict (student_id, attendance_date) do update
+    set status = excluded.status,
+        note = excluded.note,
+        marked_by = excluded.marked_by,
+        class_name = excluded.class_name,
+        updated_at = now();
+
+  get diagnostics v_saved = row_count;
+
+  v_date_bn := translate(to_char(p_date, 'DD/MM/YYYY'), v_digits, v_bn);
+
+  -- অনুপস্থিত শিক্ষার্থীদের তালিকা
+  select count(*),
+         array_to_string(
+           (array_agg(s.name order by nullif(regexp_replace(coalesce(s.roll, ''), '\D', '', 'g'), '')::int nulls last, s.name))[1:10],
+           ', '
+         )
+  into v_absent_count, v_names
+  from public.student_attendance a
+  join public.students s on s.id = a.student_id
+  where a.class_name = p_class
+    and a.attendance_date = p_date
+    and a.status = 'absent';
+
+  if v_absent_count > 10 then
+    v_names := v_names || ' ও আরও ' || translate((v_absent_count - 10)::text, v_digits, v_bn) || ' জন';
+  end if;
+
+  if v_absent_count > 0 then
+    v_title := p_class || ' শ্রেণি: ' || translate(v_absent_count::text, v_digits, v_bn)
+               || ' জন শিক্ষার্থী অনুপস্থিত (' || v_date_bn || ')';
+
+    insert into public.app_notifications (user_id, kind, title, body, link, dedupe_key)
+    select u.id,
+           'student_absent',
+           v_title,
+           v_names,
+           case when u.role = 'admin'
+                then '/admin/attendance?date=' || p_date
+                else '/teacher/attendance?class=' || p_class || '&date=' || p_date end,
+           'absent:' || p_class || ':' || p_date
+    from public.profiles u
+    where coalesce(u.is_held, false) = false
+      and (
+        u.role = 'admin'
+        or (u.role = 'teacher' and exists (
+              select 1 from public.teacher_classes t
+              where t.teacher_id = u.id and t.class_name = p_class))
+      )
+    on conflict (user_id, dedupe_key) do update
+      set title = excluded.title,
+          body = excluded.body,
+          link = excluded.link,
+          updated_at = now();
+  else
+    -- সবাই উপস্থিত হলে আগের "অনুপস্থিত" বার্তা সরে যাবে
+    delete from public.app_notifications
+    where dedupe_key = 'absent:' || p_class || ':' || p_date;
+  end if;
+
+  -- হাজিরা তোলা হয়ে গেছে, তাই "তোলা হয়নি" বার্তা আর দরকার নেই
+  delete from public.app_notifications
+  where dedupe_key = 'missing:' || p_class || ':' || p_date;
+
+  return jsonb_build_object('saved', v_saved, 'absent', v_absent_count);
+end;
+$$;
+
+
+ALTER FUNCTION "public"."save_class_attendance"("p_class" "text", "p_date" "date", "p_rows" "jsonb") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."students_teacher_guard"() RETURNS "trigger"
@@ -1082,6 +1404,34 @@ ALTER FUNCTION "public"."teacher_has_class"("p_class" "text") OWNER TO "postgres
 SET default_tablespace = '';
 
 SET default_table_access_method = "heap";
+
+
+CREATE TABLE IF NOT EXISTS "public"."app_notifications" (
+    "id" bigint NOT NULL,
+    "user_id" "uuid" NOT NULL,
+    "kind" "text" NOT NULL,
+    "title" "text" NOT NULL,
+    "body" "text",
+    "link" "text",
+    "dedupe_key" "text" NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "app_notifications_kind_check" CHECK (("kind" = ANY (ARRAY['attendance_missing'::"text", 'student_absent'::"text"])))
+);
+
+
+ALTER TABLE "public"."app_notifications" OWNER TO "postgres";
+
+
+ALTER TABLE "public"."app_notifications" ALTER COLUMN "id" ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME "public"."app_notifications_id_seq"
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
 
 
 CREATE TABLE IF NOT EXISTS "public"."app_settings" (
@@ -1714,6 +2064,34 @@ CREATE TABLE IF NOT EXISTS "public"."profiles" (
 ALTER TABLE "public"."profiles" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."student_attendance" (
+    "id" bigint NOT NULL,
+    "student_id" bigint NOT NULL,
+    "class_name" "text" NOT NULL,
+    "attendance_date" "date" NOT NULL,
+    "status" "text" NOT NULL,
+    "note" "text",
+    "marked_by" "uuid",
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "student_attendance_status_check" CHECK (("status" = ANY (ARRAY['present'::"text", 'absent'::"text", 'late'::"text", 'leave'::"text"])))
+);
+
+
+ALTER TABLE "public"."student_attendance" OWNER TO "postgres";
+
+
+ALTER TABLE "public"."student_attendance" ALTER COLUMN "id" ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME "public"."student_attendance_id_seq"
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+
 CREATE TABLE IF NOT EXISTS "public"."students" (
     "id" bigint NOT NULL,
     "name" "text" NOT NULL,
@@ -1893,6 +2271,16 @@ ALTER TABLE ONLY "public"."students" ALTER COLUMN "id" SET DEFAULT "nextval"('"p
 
 
 
+ALTER TABLE ONLY "public"."app_notifications"
+    ADD CONSTRAINT "app_notifications_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."app_notifications"
+    ADD CONSTRAINT "app_notifications_user_id_dedupe_key_key" UNIQUE ("user_id", "dedupe_key");
+
+
+
 ALTER TABLE ONLY "public"."app_settings"
     ADD CONSTRAINT "app_settings_pkey" PRIMARY KEY ("key");
 
@@ -2038,6 +2426,16 @@ ALTER TABLE ONLY "public"."profiles"
 
 
 
+ALTER TABLE ONLY "public"."student_attendance"
+    ADD CONSTRAINT "student_attendance_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."student_attendance"
+    ADD CONSTRAINT "student_attendance_student_id_attendance_date_key" UNIQUE ("student_id", "attendance_date");
+
+
+
 ALTER TABLE ONLY "public"."students"
     ADD CONSTRAINT "students_pkey" PRIMARY KEY ("id");
 
@@ -2063,6 +2461,10 @@ CREATE INDEX "attendance_records_class_date_idx" ON "public"."attendance_records
 
 
 CREATE UNIQUE INDEX "fee_payments_unique_idx_v2" ON "public"."fee_payments" USING "btree" ("student_id", "month", "year", "amount", "payment_date") WHERE ("is_deleted" = false);
+
+
+
+CREATE INDEX "idx_app_notifications_user_updated" ON "public"."app_notifications" USING "btree" ("user_id", "updated_at" DESC);
 
 
 
@@ -2103,6 +2505,14 @@ CREATE INDEX "idx_events_created_at" ON "public"."madrasah_events" USING "btree"
 
 
 CREATE INDEX "idx_events_is_closed" ON "public"."madrasah_events" USING "btree" ("is_closed");
+
+
+
+CREATE INDEX "idx_student_attendance_class_date" ON "public"."student_attendance" USING "btree" ("class_name", "attendance_date");
+
+
+
+CREATE INDEX "idx_student_attendance_date" ON "public"."student_attendance" USING "btree" ("attendance_date");
 
 
 
@@ -2178,6 +2588,10 @@ CREATE OR REPLACE TRIGGER "protect_profile_privileged_columns" BEFORE UPDATE ON 
 
 
 
+CREATE OR REPLACE TRIGGER "students_assign_numbers" BEFORE INSERT ON "public"."students" FOR EACH ROW EXECUTE FUNCTION "public"."assign_student_numbers"();
+
+
+
 CREATE OR REPLACE TRIGGER "trg_cleanup_teacher_classes" AFTER UPDATE OF "role" ON "public"."profiles" FOR EACH ROW EXECUTE FUNCTION "public"."cleanup_teacher_classes"();
 
 
@@ -2187,6 +2601,11 @@ CREATE OR REPLACE TRIGGER "trg_protect_profile_columns" BEFORE UPDATE ON "public
 
 
 CREATE OR REPLACE TRIGGER "trg_students_teacher_guard" BEFORE INSERT OR UPDATE ON "public"."students" FOR EACH ROW EXECUTE FUNCTION "public"."students_teacher_guard"();
+
+
+
+ALTER TABLE ONLY "public"."app_notifications"
+    ADD CONSTRAINT "app_notifications_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "auth"."users"("id") ON DELETE CASCADE;
 
 
 
@@ -2315,6 +2734,16 @@ ALTER TABLE ONLY "public"."profiles"
 
 
 
+ALTER TABLE ONLY "public"."student_attendance"
+    ADD CONSTRAINT "student_attendance_marked_by_fkey" FOREIGN KEY ("marked_by") REFERENCES "auth"."users"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."student_attendance"
+    ADD CONSTRAINT "student_attendance_student_id_fkey" FOREIGN KEY ("student_id") REFERENCES "public"."students"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."teacher_classes"
     ADD CONSTRAINT "teacher_classes_assigned_by_fkey" FOREIGN KEY ("assigned_by") REFERENCES "auth"."users"("id") ON DELETE SET NULL;
 
@@ -2322,6 +2751,10 @@ ALTER TABLE ONLY "public"."teacher_classes"
 
 ALTER TABLE ONLY "public"."teacher_classes"
     ADD CONSTRAINT "teacher_classes_teacher_id_fkey" FOREIGN KEY ("teacher_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
+CREATE POLICY "admin delete attendance" ON "public"."student_attendance" FOR DELETE TO "authenticated" USING (("public"."get_my_role"() = 'admin'::"text"));
 
 
 
@@ -2453,6 +2886,9 @@ CREATE POLICY "anyone insert audit_logs" ON "public"."audit_logs" FOR INSERT TO 
 
 
 
+ALTER TABLE "public"."app_notifications" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."app_settings" ENABLE ROW LEVEL SECURITY;
 
 
@@ -2548,6 +2984,10 @@ CREATE POLICY "read madrasah_events" ON "public"."madrasah_events" FOR SELECT TO
 
 
 
+CREATE POLICY "read own notifications" ON "public"."app_notifications" FOR SELECT TO "authenticated" USING (("user_id" = "auth"."uid"()));
+
+
+
 CREATE POLICY "read print_templates" ON "public"."print_templates" FOR SELECT TO "authenticated" USING (( SELECT "public"."is_staff_role"() AS "is_staff_role"));
 
 
@@ -2557,6 +2997,10 @@ CREATE POLICY "read students" ON "public"."students" FOR SELECT TO "authenticate
 
 
 CREATE POLICY "staff and teacher insert students" ON "public"."students" FOR INSERT TO "authenticated" WITH CHECK ((( SELECT "public"."is_finance_writer"() AS "is_finance_writer") OR "public"."teacher_has_class"("class_name")));
+
+
+
+CREATE POLICY "staff read attendance" ON "public"."student_attendance" FOR SELECT TO "authenticated" USING (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accountant'::"text", 'viewer'::"text"])));
 
 
 
@@ -2592,10 +3036,17 @@ CREATE POLICY "staff read monthly_fees" ON "public"."monthly_fees" FOR SELECT TO
 
 
 
+ALTER TABLE "public"."student_attendance" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."students" ENABLE ROW LEVEL SECURITY;
 
 
 CREATE POLICY "teacher insert own class students" ON "public"."students" FOR INSERT TO "authenticated" WITH CHECK ((("public"."get_my_role"() = 'teacher'::"text") AND "public"."teacher_can_access_class"("class_name")));
+
+
+
+CREATE POLICY "teacher read own class attendance" ON "public"."student_attendance" FOR SELECT TO "authenticated" USING ((("public"."get_my_role"() = 'teacher'::"text") AND "public"."teacher_can_access_class"("class_name")));
 
 
 
@@ -2835,6 +3286,12 @@ GRANT ALL ON FUNCTION "public"."admin_set_teacher_classes"("p_user" "uuid", "p_c
 
 
 
+GRANT ALL ON FUNCTION "public"."assign_student_numbers"() TO "anon";
+GRANT ALL ON FUNCTION "public"."assign_student_numbers"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."assign_student_numbers"() TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."attendance_month_summary"("p_class" "text", "p_year" integer, "p_month" integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."attendance_month_summary"("p_class" "text", "p_year" integer, "p_month" integer) TO "authenticated";
 GRANT ALL ON FUNCTION "public"."attendance_month_summary"("p_class" "text", "p_year" integer, "p_month" integer) TO "service_role";
@@ -2861,6 +3318,12 @@ GRANT ALL ON FUNCTION "public"."create_monthly_fee_for_student"() TO "service_ro
 GRANT ALL ON FUNCTION "public"."dhaka_today"() TO "anon";
 GRANT ALL ON FUNCTION "public"."dhaka_today"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."dhaka_today"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."generate_attendance_alerts"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."generate_attendance_alerts"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."generate_attendance_alerts"() TO "service_role";
 
 
 
@@ -2936,6 +3399,13 @@ GRANT ALL ON FUNCTION "public"."prevent_closed_month_payment"() TO "service_role
 
 
 
+REVOKE ALL ON FUNCTION "public"."preview_student_numbers"("p_class_name" "text", "p_admission_date" "date") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."preview_student_numbers"("p_class_name" "text", "p_admission_date" "date") TO "anon";
+GRANT ALL ON FUNCTION "public"."preview_student_numbers"("p_class_name" "text", "p_admission_date" "date") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."preview_student_numbers"("p_class_name" "text", "p_admission_date" "date") TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."protect_profile_columns"() TO "anon";
 GRANT ALL ON FUNCTION "public"."protect_profile_columns"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."protect_profile_columns"() TO "service_role";
@@ -2957,6 +3427,12 @@ GRANT ALL ON FUNCTION "public"."rls_auto_enable"() TO "service_role";
 REVOKE ALL ON FUNCTION "public"."run_attendance_checks"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."run_attendance_checks"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."run_attendance_checks"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."save_class_attendance"("p_class" "text", "p_date" "date", "p_rows" "jsonb") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."save_class_attendance"("p_class" "text", "p_date" "date", "p_rows" "jsonb") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."save_class_attendance"("p_class" "text", "p_date" "date", "p_rows" "jsonb") TO "service_role";
 
 
 
@@ -2996,6 +3472,18 @@ GRANT ALL ON FUNCTION "public"."teacher_has_class"("p_class" "text") TO "service
 
 
 
+
+
+
+GRANT ALL ON TABLE "public"."app_notifications" TO "anon";
+GRANT ALL ON TABLE "public"."app_notifications" TO "authenticated";
+GRANT ALL ON TABLE "public"."app_notifications" TO "service_role";
+
+
+
+GRANT ALL ON SEQUENCE "public"."app_notifications_id_seq" TO "anon";
+GRANT ALL ON SEQUENCE "public"."app_notifications_id_seq" TO "authenticated";
+GRANT ALL ON SEQUENCE "public"."app_notifications_id_seq" TO "service_role";
 
 
 
@@ -3238,6 +3726,18 @@ GRANT ALL ON SEQUENCE "public"."print_templates_id_seq" TO "service_role";
 GRANT ALL ON TABLE "public"."profiles" TO "anon";
 GRANT ALL ON TABLE "public"."profiles" TO "authenticated";
 GRANT ALL ON TABLE "public"."profiles" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."student_attendance" TO "anon";
+GRANT ALL ON TABLE "public"."student_attendance" TO "authenticated";
+GRANT ALL ON TABLE "public"."student_attendance" TO "service_role";
+
+
+
+GRANT ALL ON SEQUENCE "public"."student_attendance_id_seq" TO "anon";
+GRANT ALL ON SEQUENCE "public"."student_attendance_id_seq" TO "authenticated";
+GRANT ALL ON SEQUENCE "public"."student_attendance_id_seq" TO "service_role";
 
 
 
