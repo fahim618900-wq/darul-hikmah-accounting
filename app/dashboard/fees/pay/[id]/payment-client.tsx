@@ -80,121 +80,86 @@ export default function PaymentClient({
     : Math.max(0, payable - paidThisMonth);
   const admission = admissionPeriod(student.admission_date);
 
-  const [month, setMonth] = useState(currentMonth);
-  const [year, setYear] = useState(currentYear);
-  const [amount, setAmount] = useState(String(remaining));
+  type DueMonth = { month: number; year: number; paid: number; due: number };
+  const periodStart = admission ? admission.year * 12 + admission.month - 1 : currentYear * 12;
+  const periodEnd = currentYear * 12 + currentMonth - 1;
+  const dueMonths: DueMonth[] = [];
+  for (let index = periodStart; index <= periodEnd; index++) {
+    const year = Math.floor(index / 12);
+    const month = (index % 12) + 1;
+    const paid = existingPayments.filter((p) => p.month === month && p.year === year)
+      .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+    const due = Math.max(0, payable - paid);
+    if (due > 0) dueMonths.push({ month, year, paid, due });
+  }
+
+  const [selectedAmounts, setSelectedAmounts] = useState<Record<string, string>>({});
   const [paymentMethod, setPaymentMethod] = useState("cash");
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showSuccess, setShowSuccess] = useState(false);
   const [successData, setSuccessData] = useState<{
-    receiptNo: string;
-    amount: number;
-    month: number;
-    year: number;
-    paymentId: number;
+    receiptNo: string; amount: number; paymentId: number;
+    months: { month: number; year: number; amount: number }[];
   } | null>(null);
 
-  // নির্বাচিত মাসে ইতিমধ্যে কত জমা আছে
-  const alreadyPaidInSelectedMonth = existingPayments
-    .filter((p) => p.month === month && p.year === year)
-    .reduce((sum, p) => sum + Number(p.amount), 0);
-  const selectedBeforeAdmission = isBeforeAdmission(student, month, year);
-  const remainingInSelectedMonth = selectedBeforeAdmission
-    ? 0
-    : Math.max(0, payable - alreadyPaidInSelectedMonth);
+  const selectedRows = dueMonths
+    .filter((item) => Object.prototype.hasOwnProperty.call(selectedAmounts, `${item.year}-${item.month}`))
+    .map((item) => ({ ...item, amount: Number(selectedAmounts[`${item.year}-${item.month}`]) }));
+  const selectedTotal = selectedRows.reduce((sum, item) => sum + (Number.isFinite(item.amount) ? item.amount : 0), 0);
 
   async function handlePayment(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError("");
-
-    const payAmount = Number(amount);
-
-    // ভর্তির আগের মাসের বেতন নেওয়া যাবে না (ভুল আয়/বকেয়া এড়াতে)
-    if (selectedBeforeAdmission && admission) {
-      setError(
-        `এই শিক্ষার্থী ${MONTHS[admission.month - 1]} ${admission.year} মাসে ভর্তি হয়েছে। ` +
-        `ভর্তির আগের মাসের (${MONTHS[month - 1]} ${year}) বেতন নেওয়া যাবে না।`
-      );
+    if (!selectedRows.length) {
+      setError("কমপক্ষে একটি বকেয়া মাস নির্বাচন করুন।");
       setLoading(false);
       return;
     }
-
-    if (payAmount <= 0) {
-      setError("সঠিক পরিমাণ দিন।");
+    const invalid = selectedRows.find((item) => !Number.isFinite(item.amount) || item.amount <= 0);
+    if (invalid) {
+      setError(`${MONTHS[invalid.month - 1]} ${invalid.year} মাসের সঠিক জমার পরিমাণ দিন।`);
       setLoading(false);
       return;
     }
-
-    // এই মাসে এই পরিমাণ আগে জমা হয়েছে কি না চেক
-    const duplicate = existingPayments.find(
-      (p) => p.month === month && p.year === year && Number(p.amount) === payAmount
+    const overpaid = selectedRows.filter((item) => item.paid + item.amount > payable);
+    if (overpaid.length && !confirm(
+      "সতর্কতা! নির্বাচিত কিছু মাসে প্রাপ্যের বেশি জমা হবে:\n\n" +
+      overpaid.map((item) => `${MONTHS[item.month - 1]} ${item.year}: প্রাপ্য ৳${payable}, আগে জমা ৳${item.paid}, এখন ৳${item.amount}`).join("\n") +
+      "\n\nতবুও কি চালিয়ে যাবেন?"
+    )) {
+      setLoading(false);
+      return;
+    }
+    const duplicate = selectedRows.find((item) =>
+      existingPayments.some((p) => p.month === item.month && p.year === item.year && Number(p.amount) === item.amount)
     );
-
-    if (duplicate) {
-      const proceed = confirm(
-        `সতর্কতা!\n\n` +
-        `${MONTHS[month - 1]} ${year} মাসে ইতিমধ্যে ৳${payAmount} জমা হয়েছে।\n` +
-        `আপনি কি আবার একই পরিমাণ ৳${payAmount} জমা নিতে চান?`
-      );
-      if (!proceed) {
-        setLoading(false);
-        return;
-      }
-    }
-
-    // মোট পরিমাণ প্রাপ্যের বেশি হতে দেব না
-    if (alreadyPaidInSelectedMonth + payAmount > payable) {
-      const proceed = confirm(
-        `সতর্কতা!\n\n` +
-        `${MONTHS[month - 1]} ${year} মাসের প্রাপ্য: ৳${payable}\n` +
-        `আগে জমা: ৳${alreadyPaidInSelectedMonth}\n` +
-        `এখন জমা দিতে চাইছেন: ৳${payAmount}\n\n` +
-        `মোট জমা হবে: ৳${alreadyPaidInSelectedMonth + payAmount} — যা প্রাপ্যের চেয়ে বেশি।\n\n` +
-        `আপনি কি নিশ্চিত?`
-      );
-      if (!proceed) {
-        setLoading(false);
-        return;
-      }
-    }
-
-    const receiptNo = `R-${year}${String(month).padStart(2, "0")}-${Date.now().toString().slice(-6)}`;
-
-    const { data, error: err } = await supabase
-      .from("fee_payments")
-      .insert({
-        student_id: student.id,
-        month,
-        year,
-        amount: payAmount,
-        payment_method: paymentMethod,
-        receipt_no: receiptNo,
-        note,
-      })
-      .select()
-      .single();
-
-    if (err) {
-      setError(friendlyError(err.message));
+    if (duplicate && !confirm(`সতর্কতা! ${MONTHS[duplicate.month - 1]} ${duplicate.year} মাসে একই পরিমাণ আগে জমা হয়েছে। তবুও কি চালিয়ে যাবেন?`)) {
       setLoading(false);
       return;
     }
 
+    const receiptNo = `R-${currentYear}${String(currentMonth).padStart(2, "0")}-${Date.now().toString().slice(-7)}`;
+    const rows = selectedRows.map((item) => ({
+      student_id: student.id, month: item.month, year: item.year, amount: item.amount,
+      payment_method: paymentMethod, receipt_no: receiptNo, note: note || null,
+    }));
+    const { data, error: err } = await supabase.from("fee_payments").insert(rows).select("id, month, year, amount");
+    if (err || !data?.length) {
+      setError(friendlyError(err?.message || "পেমেন্ট সংরক্ষণ করা যায়নি"));
+      setLoading(false);
+      return;
+    }
     setSuccessData({
-      receiptNo,
-      amount: payAmount,
-      month,
-      year,
-      paymentId: data.id,
+      receiptNo, amount: selectedTotal, paymentId: data[0].id,
+      months: data.map((item) => ({ month: Number(item.month), year: Number(item.year), amount: Number(item.amount) })),
     });
     setShowSuccess(true);
     setLoading(false);
     router.refresh();
   }
-
   /* ==================== সফল পেজ ==================== */
   if (showSuccess && successData) {
     return (
@@ -218,11 +183,14 @@ export default function PaymentClient({
               <span className="text-slate-500 text-sm">শিক্ষার্থী</span>
               <span className="font-semibold text-slate-900 dark:text-white text-sm">{student.name}</span>
             </div>
-            <div className="flex justify-between py-2 border-b border-slate-200 dark:border-slate-700">
-              <span className="text-slate-500 text-sm">মাস</span>
-              <span className="font-semibold text-slate-900 dark:text-white text-sm">
-                {MONTHS[successData.month - 1]} {toBangla(successData.year)}
-              </span>
+            <div className="py-2 border-b border-slate-200 dark:border-slate-700">
+              <span className="text-slate-500 text-sm block mb-1">মাসভিত্তিক জমা</span>
+              {successData.months.map((item) => (
+                <div key={`${item.year}-${item.month}`} className="flex justify-between text-sm py-0.5">
+                  <span>{MONTHS[item.month - 1]} {toBangla(item.year)}</span>
+                  <span className="font-semibold">৳{toBangla(item.amount)}</span>
+                </div>
+              ))}
             </div>
             <div className="flex justify-between py-2 border-b border-slate-200 dark:border-slate-700">
               <span className="text-slate-500 text-sm">পরিমাণ</span>
@@ -368,94 +336,57 @@ export default function PaymentClient({
           পেমেন্ট তথ্য
         </h3>
 
-        <div className="grid grid-cols-2 gap-3 mb-4">
-          <div>
-            <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">
-              কোন মাসের বেতন?
-            </label>
-            <select
-              value={month}
-              onChange={(e) => {
-                const m = Number(e.target.value);
-                setMonth(m);
-                const already = existingPayments
-                  .filter((p) => p.month === m && p.year === year)
-                  .reduce((sum, p) => sum + Number(p.amount), 0);
-                const rem = Math.max(0, payable - already);
-                setAmount(String(rem));
-              }}
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none"
-            >
-              {MONTHS.map((m, i) => (
-                <option key={i} value={i + 1}>{m}</option>
-              ))}
-            </select>
+        <div className="mb-4">
+          <div className="flex items-center justify-between mb-2">
+            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">বকেয়া মাস নির্বাচন করুন</label>
+            <span className="text-[11px] text-slate-500">{toBangla(dueMonths.length)}টি মাস বকেয়া</span>
           </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">বছর</label>
-            <input
-              type="number"
-              value={year}
-              onChange={(e) => setYear(Number(e.target.value))}
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none"
-            />
-          </div>
+          {dueMonths.length === 0 ? (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">বর্তমানে কোনো বকেয়া মাস নেই।</div>
+          ) : (
+            <div className="space-y-2">
+              {dueMonths.map((item) => {
+                const key = `${item.year}-${item.month}`;
+                const selected = Object.prototype.hasOwnProperty.call(selectedAmounts, key);
+                return (
+                  <div key={key} className={`rounded-xl border p-3 transition ${selected ? "border-brand-500 bg-brand-50/70 dark:bg-brand-900/20" : "border-slate-200 dark:border-slate-700"}`}>
+                    <label className="flex items-start gap-2 cursor-pointer">
+                      <input type="checkbox" checked={selected} onChange={(e) => setSelectedAmounts((old) => {
+                        const next = { ...old };
+                        if (e.target.checked) next[key] = String(item.due);
+                        else delete next[key];
+                        return next;
+                      })} className="mt-1 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" />
+                      <span className="flex-1 min-w-0">
+                        <span className="flex justify-between gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                          {MONTHS[item.month - 1]} {toBangla(item.year)}
+                          <span className="text-red-600">বাকি ৳{toBangla(item.due)}</span>
+                        </span>
+                        <span className="mt-1 block text-[11px] text-slate-500">মাসিক প্রাপ্য ৳{toBangla(payable)} · আগে জমা ৳{toBangla(item.paid)}</span>
+                      </span>
+                    </label>
+                    {selected && (
+                      <div className="mt-3">
+                        <label className="block text-[11px] text-slate-500 mb-1">এই মাসে এখন জমা নিচ্ছেন</label>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-slate-500">৳</span>
+                          <input type="number" min="1" value={selectedAmounts[key]} onChange={(e) => setSelectedAmounts((old) => ({ ...old, [key]: e.target.value }))} className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-900 dark:text-white" />
+                          <button type="button" onClick={() => setSelectedAmounts((old) => ({ ...old, [key]: String(item.due) }))} className="shrink-0 rounded-lg bg-slate-100 dark:bg-slate-700 px-2.5 py-2 text-[11px]">সম্পূর্ণ</button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
-        {selectedBeforeAdmission && admission && (
-          <div className="mb-4 p-3 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-700">
-            এই শিক্ষার্থী <strong>{MONTHS[admission.month - 1]} {toBangla(admission.year)}</strong> মাসে ভর্তি হয়েছে।
-            ভর্তির আগের মাসের কোনো বেতন/বকেয়া নেই, তাই এই মাসে জমা নেওয়া যাবে না।
-          </div>
-        )}
-
-        {/* নির্বাচিত মাসের তথ্য */}
-        {alreadyPaidInSelectedMonth > 0 && (
-          <div className="mb-4 p-3 rounded-2xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/40 text-xs text-amber-700 dark:text-amber-400">
-            <strong>{MONTHS[month - 1]} {toBangla(year)}</strong> মাসে ইতিমধ্যে <strong>৳{toBangla(alreadyPaidInSelectedMonth)}</strong> জমা হয়েছে।
-            বাকি: <strong>৳{toBangla(remainingInSelectedMonth)}</strong>
-          </div>
-        )}
-
-        <div className="mb-4">
-          <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">
-            কত টাকা জমা নিচ্ছেন? *
-          </label>
-          <div className="relative">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg font-semibold">৳</span>
-            <input
-              type="number"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              required
-              min={1}
-              className="w-full pl-9 pr-3 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xl font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/30"
-            />
-          </div>
-          <div className="flex gap-2 mt-2 flex-wrap">
-            {remainingInSelectedMonth > 0 && (
-              <button
-                type="button"
-                onClick={() => setAmount(String(remainingInSelectedMonth))}
-                className="px-3 py-1.5 rounded-lg bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-400 text-xs font-medium hover:bg-brand-100 transition"
-              >
-                বাকি {toBangla(remainingInSelectedMonth)} ৳
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setAmount(String(payable))}
-              className="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-xs font-medium hover:bg-slate-200 transition"
-            >
-              সম্পূর্ণ {toBangla(payable)} ৳
-            </button>
-            <button
-              type="button"
-              onClick={() => setAmount(String(Math.floor(payable / 2)))}
-              className="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-xs font-medium hover:bg-slate-200 transition"
-            >
-              অর্ধেক
-            </button>
+        <div className="mb-4 rounded-xl bg-slate-50 dark:bg-slate-800 p-3">
+          <div className="flex justify-between text-xs text-slate-500"><span>নির্বাচিত মাস</span><span>{toBangla(selectedRows.length)}টি</span></div>
+          <div className="mt-1 flex justify-between items-center">
+            <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">মোট জমা</span>
+            <span className="text-xl font-bold text-brand-700 dark:text-brand-400">৳{toBangla(selectedTotal)}</span>
           </div>
         </div>
 
@@ -502,7 +433,7 @@ export default function PaymentClient({
 
         <button
           type="submit"
-          disabled={loading || !amount || Number(amount) <= 0}
+          disabled={loading || !selectedRows.length || selectedRows.some((item) => !Number.isFinite(item.amount) || item.amount <= 0)}
           className="w-full py-3.5 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white text-base font-semibold shadow-md shadow-brand-500/25 transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {loading ? (
@@ -515,7 +446,7 @@ export default function PaymentClient({
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="20 6 9 17 4 12" />
               </svg>
-              ৳{toBangla(amount || 0)} জমা নিন
+              ৳{toBangla(selectedTotal)} জমা নিন
             </>
           )}
         </button>
