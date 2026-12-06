@@ -240,10 +240,16 @@ export default function PaymentClient({
 
           <div className="space-y-2">
             <Link
-              href={`/dashboard/fees/receipt?id=${successData.paymentId}`}
+              href={`/dashboard/fees/receipt?id=${successData.paymentId}&print=1`}
               className="block w-full py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition"
             >
-              রসিদ দেখুন / প্রিন্ট করুন
+              রসিদ প্রিন্ট করুন (A5)
+            </Link>
+            <Link
+              href={`/dashboard/fees/receipt?id=${successData.paymentId}`}
+              className="block w-full py-3 rounded-2xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-sm font-semibold transition"
+            >
+              শুধু রসিদ দেখুন
             </Link>
             <Link
               href="/dashboard/fees"
